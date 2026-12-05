@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @RestController
@@ -70,6 +71,15 @@ public class LocationController {
     ) {
         return ResponseEntity.ok(ApiResponse.ok(
                 geoapifyService.calculateWalkingRoute(request.getOrigin(), request.getDestination())));
+    }
+
+    @GetMapping("/map-config")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> mapConfig() {
+        return ResponseEntity.ok(ApiResponse.ok(Map.of(
+                "tileUrlTemplate", "/api/v1/locations/tiles/{z}/{x}/{y}.png",
+                "geoapifyConfigured", geoapifyService.isConfigured(),
+                "attribution", "Powered by Geoapify | OpenStreetMap contributors"
+        )));
     }
 
     @GetMapping(value = "/tiles/{z}/{x}/{y}.png", produces = MediaType.IMAGE_PNG_VALUE)

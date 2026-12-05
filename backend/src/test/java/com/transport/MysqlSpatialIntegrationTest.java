@@ -15,7 +15,6 @@ import com.transport.repository.UserRepository;
 import com.transport.service.AuthService;
 import com.transport.service.BusService;
 import com.transport.service.LocationService;
-import com.transport.service.RouteService;
 import com.transport.service.TripService;
 import com.transport.util.GeometryUtils;
 import org.junit.jupiter.api.Test;
@@ -24,8 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.mysql.MySQLContainer;
 
 import java.time.Instant;
 import java.util.List;
@@ -35,26 +33,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @Testcontainers(disabledWithoutDocker = true)
-class PostgisIntegrationTest {
+class MysqlSpatialIntegrationTest {
 
     @Container
     @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer(
-            DockerImageName.parse("postgis/postgis:16-3.4-alpine")
-                    .asCompatibleSubstituteFor("postgres")
-    );
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.0.46");
 
     @Autowired private AuthService authService;
     @Autowired private BusService busService;
     @Autowired private RouteRepository routeRepository;
-    @Autowired private RouteService routeService;
     @Autowired private TripService tripService;
     @Autowired private TripRepository tripRepository;
     @Autowired private LocationService locationService;
     @Autowired private UserRepository userRepository;
 
     @Test
-    void shouldExecuteFlywayPostgisQueriesPartialUniqueIndexesAndAtomicGpsUpdates() {
+    void shouldExecuteFlywayMysqlSpatialQueriesGeneratedUniqueIndexesAndAtomicGpsUpdates() {
         RegisterRequest reg = new RegisterRequest();
         reg.setFullName("Vikram Driver");
         reg.setMobileNumber("9893012345");
@@ -98,14 +92,16 @@ class PostgisIntegrationTest {
         startReq.setTrackingSessionId("it-sess-1");
         var trip = tripService.startTrip(driver.getId(), startReq);
 
-        // Duplicate active trip must be rejected
+        // Duplicate active trip must be rejected by MySQL virtual-column unique constraint
         assertThatThrownBy(() -> tripService.startTrip(driver.getId(), startReq))
                 .isInstanceOf(ConflictException.class);
 
-        // PostGIS ST_DWithin spatial candidate query finds the trip for intermediate pickup
-        List<java.util.UUID> candidates = tripRepository.findCandidateActiveTripIds(
-                22.8500, 75.9500, 600.0, 23.1765, 75.7849, 800.0);
-        assertThat(candidates).contains(trip.getId());
+        // MySQL 8 MBRIntersects + ST_Distance spatial candidate query finds the trip
+        String pickupBbox = GeometryUtils.buildBoundingBoxWkt(22.8500, 75.9500, 600.0);
+        String destBbox = GeometryUtils.buildBoundingBoxWkt(23.1765, 75.7849, 800.0);
+        List<String> candidates = tripRepository.findCandidateActiveTripIds(
+                pickupBbox, destBbox, 22.8500, 75.9500, 600.0, 23.1765, 75.7849, 800.0);
+        assertThat(candidates).contains(trip.getId().toString());
 
         // Atomic GPS update accepts seq=1 and rejects stale seq=1
         var evt1 = locationService.processGpsUpdate(driver.getId(), trip.getId(), GpsLocationUpdateRequest.builder()
@@ -114,7 +110,7 @@ class PostgisIntegrationTest {
         assertThat(evt1.isAccepted()).isTrue();
 
         var stale = locationService.processGpsUpdate(driver.getId(), trip.getId(), GpsLocationUpdateRequest.builder()
-                .lat(22.7200).lon(75.8580).accuracy(12.0).speed(10.0)
+                .lat(22.7200).lon(75.8580).accuracy(10.0).speed(10.0)
                 .sequenceNumber(1L).trackingSessionId("it-sess-1").clientTimestamp(Instant.now()).build());
         assertThat(stale.isAccepted()).isFalse();
     }

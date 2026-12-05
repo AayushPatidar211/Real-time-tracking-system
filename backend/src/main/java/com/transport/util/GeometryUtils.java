@@ -204,4 +204,56 @@ public final class GeometryUtils {
         }
         return total;
     }
+
+    /**
+     * Returns a copy of the JTS geometry with X and Y ordinates swapped and SRID preserved.
+     * Used to bridge JTS (lon, lat) and MySQL 8 SRID 4326 (lat, lon) internal axis order.
+     */
+    @SuppressWarnings("unchecked")
+    public static <G extends Geometry> G swapXY(G geometry) {
+        if (geometry == null) {
+            return null;
+        }
+        Geometry copy = geometry.copy();
+        copy.apply(new CoordinateSequenceFilter() {
+            @Override
+            public void filter(CoordinateSequence seq, int i) {
+                double x = seq.getX(i);
+                double y = seq.getY(i);
+                seq.setOrdinate(i, CoordinateSequence.X, y);
+                seq.setOrdinate(i, CoordinateSequence.Y, x);
+            }
+
+            @Override
+            public boolean isDone() {
+                return false;
+            }
+
+            @Override
+            public boolean isGeometryChanged() {
+                return true;
+            }
+        });
+        copy.setSRID(geometry.getSRID());
+        return (G) copy;
+    }
+
+    /**
+     * Builds a WGS84 bounding-box POLYGON WKT in (lon lat) order for MySQL 8 SPATIAL INDEX MBRIntersects pre-filtering.
+     */
+    public static String buildBoundingBoxWkt(double lat, double lon, double radiusMeters) {
+        double dLat = Math.toDegrees(radiusMeters / EARTH_RADIUS_METERS);
+        double dLon = dLat / Math.max(Math.cos(Math.toRadians(lat)), 0.01);
+        double minLat = Math.max(-89.9, lat - dLat);
+        double maxLat = Math.min(89.9, lat + dLat);
+        double minLon = Math.max(-179.9, lon - dLon);
+        double maxLon = Math.min(179.9, lon + dLon);
+        return String.format(java.util.Locale.US,
+                "POLYGON((%.6f %.6f, %.6f %.6f, %.6f %.6f, %.6f %.6f, %.6f %.6f))",
+                minLon, minLat,
+                maxLon, minLat,
+                maxLon, maxLat,
+                minLon, maxLat,
+                minLon, minLat);
+    }
 }

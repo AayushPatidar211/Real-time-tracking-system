@@ -1,18 +1,17 @@
 services:
-  postgres:
-    image: postgis/postgis:16-3.4-alpine
-    container_name: transport-postgis
+  mysql:
+    image: mysql:8.0
+    container_name: transport-mysql
     restart: unless-stopped
     environment:
-      POSTGRES_DB: public_transport
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-postgres}
+      MYSQL_DATABASE: transport_db
+      MYSQL_ROOT_PASSWORD: ${DATABASE_PASSWORD:-YOUR_MYSQL_PASSWORD}
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - postgis_data:/var/lib/postgresql/data
+      - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d public_transport"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DATABASE_PASSWORD:-YOUR_MYSQL_PASSWORD}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -24,16 +23,16 @@ services:
     container_name: transport-backend
     restart: unless-stopped
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
     ports:
       - "${PORT:-8080}:8080"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       PORT: 8080
-      DATABASE_URL: jdbc:postgresql://postgres:5432/public_transport
-      DATABASE_USERNAME: postgres
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-postgres}
+      DATABASE_URL: jdbc:mysql://mysql:3306/transport_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DATABASE_USERNAME: root
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-YOUR_MYSQL_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:-dev-docker-secret-at-least-64-characters-long-change-in-production}
       GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
@@ -41,4 +40,4 @@ services:
       OTP_ENABLED: ${OTP_ENABLED:-false}
 
 volumes:
-  postgis_data:
+  mysql_data:

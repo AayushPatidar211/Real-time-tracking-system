@@ -49,10 +49,16 @@ public class RouteMatchingService {
         double pickupRadius = appProperties.getTracking().getPickupMatchRadiusMeters();
         double destRadius = appProperties.getTracking().getDestinationMatchRadiusMeters();
 
-        // Step 1: PostGIS spatial candidate filtering using GiST indexes and geography (meters)
+        // Step 1: MySQL 8 spatial candidate filtering using R-tree SPATIAL INDEX (MBRIntersects) and ellipsoidal ST_Distance (meters)
+        String pickupBboxWkt = GeometryUtils.buildBoundingBoxWkt(pickupLat, pickupLon, pickupRadius);
+        String destBboxWkt = GeometryUtils.buildBoundingBoxWkt(destLat, destLon, destRadius);
         List<UUID> candidateIds = tripRepository.findCandidateActiveTripIds(
+                pickupBboxWkt, destBboxWkt,
                 pickupLat, pickupLon, pickupRadius,
-                destLat, destLon, destRadius);
+                destLat, destLon, destRadius)
+                .stream()
+                .map(UUID::fromString)
+                .toList();
 
         List<AvailableBusResponse> matches = new ArrayList<>();
         for (UUID tripId : candidateIds) {

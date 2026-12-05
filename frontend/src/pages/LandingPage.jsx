@@ -123,7 +123,7 @@ export function LandingPage() {
         <div className="text-center max-w-2xl mx-auto mb-10">
           <h2 className="text-2xl font-semibold text-[#0F172A]">How Real-Time Bus Tracking Works</h2>
           <p className="text-sm text-[#64748B] mt-2">
-            Accurate road-matched routing with PostGIS geospatial filtering and live STOMP telemetry.
+            Accurate road-matched routing with MySQL 8 geospatial filtering and live STOMP telemetry.
           </p>
         </div>
 
@@ -144,7 +144,7 @@ export function LandingPage() {
       <footer className="border-t border-[#E2E8F0] bg-[#F5F7FA]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748B]">
           <span>Real-Time Public Transport Tracking System</span>
-          <span>Powered by Spring Boot, PostgreSQL + PostGIS, Leaflet &amp; Geoapify</span>
+          <span>Powered by Spring Boot, MySQL 8 Spatial, Leaflet &amp; Geoapify</span>
         </div>
       </footer>
     </div>

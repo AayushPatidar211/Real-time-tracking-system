@@ -195,7 +195,7 @@ export function PassengerDashboard() {
               </div>
               <h3 className="text-base font-semibold text-[#0F172A]">Intermediate &amp; Roadside Matching</h3>
               <p className="text-xs text-[#64748B] leading-relaxed">
-                Our PostGIS spatial matcher checks active buses heading in your exact travel direction that have not
+                Our MySQL 8 spatial matcher checks active buses heading in your exact travel direction that have not
                 yet passed your pickup point. Buses on opposite sides of divided highways or travelling away are
                 automatically filtered out.
               </p>

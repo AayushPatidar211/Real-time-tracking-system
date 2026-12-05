@@ -18,7 +18,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("Real-Time Public Transport Tracking System API")
                         .version("1.0.0")
-                        .description("REST API for public bus tracking, route management, PostGIS matching, and ETA estimation."))
+                        .description("REST API for public bus tracking, route management, MySQL 8 spatial matching, and ETA estimation."))
                 .addSecurityItem(new SecurityRequirement().addList(schemeName))
                 .components(new Components().addSecuritySchemes(schemeName,
                         new SecurityScheme()

@@ -87,7 +87,7 @@ class LocationServiceTest {
 
     @Test
     void shouldAcceptValidGpsUpdateAndPublishBroadcast() {
-        when(tripRepository.atomicUpdateLocation(any(), anyDouble(), anyDouble(), any(), any(), any(), any(),
+        when(tripRepository.atomicUpdateLocation(anyString(), anyDouble(), anyDouble(), any(), any(), any(), any(),
                 anyLong(), anyString(), anyString(), anyDouble(), anyInt(), anyString())).thenReturn(1);
 
         TripLocationEvent evt = locationService.processGpsUpdate(driverId, tripId, GpsLocationUpdateRequest.builder()

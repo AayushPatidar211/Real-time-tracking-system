@@ -39,6 +39,30 @@ public class RouteService {
     private final GeoapifyService geoapifyService;
 
     public RoutePreviewResponse previewRoute(RoutePreviewRequest request) {
+        if (request == null || request.getStart() == null) {
+            throw new BadRequestException("Origin (starting location) is required.", "MISSING_ORIGIN");
+        }
+        if (request.getDestination() == null) {
+            throw new BadRequestException("Destination location is required.", "MISSING_DESTINATION");
+        }
+        validateCoordinateDto(request.getStart(), "Origin");
+        validateCoordinateDto(request.getDestination(), "Destination");
+        if (request.getStops() != null) {
+            for (int i = 0; i < request.getStops().size(); i++) {
+                RoutePreviewRequest.StopInputDto stop = request.getStops().get(i);
+                if (stop == null) {
+                    throw new BadRequestException("Stop #" + (i + 1) + " coordinates are required.", "INVALID_COORDINATES");
+                }
+                validateLatLon(stop.getLat(), stop.getLon(), "Stop #" + (i + 1));
+            }
+        }
+        if ((request.getStops() == null || request.getStops().isEmpty())
+                && GeometryUtils.haversineMeters(
+                        request.getStart().getLat(), request.getStart().getLon(),
+                        request.getDestination().getLat(), request.getDestination().getLon()) < 10.0) {
+            throw new BadRequestException("Origin and destination cannot be the same location.", "IDENTICAL_ORIGIN_DESTINATION");
+        }
+
         List<CoordinateDto> waypoints = buildWaypoints(request.getStart(), request.getStops(), request.getDestination());
         List<GeoapifyRouteOptionDto> options = geoapifyService.calculateRoute(
                 waypoints, "drive", request.isAlternatives() && waypoints.size() == 2);
@@ -296,6 +320,28 @@ public class RouteService {
                 waypoints, "drive", request.getSelectedOptionIndex() > 0 && waypoints.size() == 2);
         int idx = Math.min(Math.max(request.getSelectedOptionIndex(), 0), options.size() - 1);
         return options.get(idx);
+    }
+
+    private void validateCoordinateDto(CoordinateDto coord, String label) {
+        if (coord == null) {
+            throw new BadRequestException(label + " coordinates are required.", "INVALID_COORDINATES");
+        }
+        validateLatLon(coord.getLat(), coord.getLon(), label);
+    }
+
+    private void validateLatLon(Double lat, Double lon, String label) {
+        if (lat == null || lon == null) {
+            throw new BadRequestException(label + " latitude and longitude are required.", "INVALID_COORDINATES");
+        }
+        if (!Double.isFinite(lat) || !Double.isFinite(lon)) {
+            throw new BadRequestException(label + " coordinates must be finite numbers.", "INVALID_COORDINATES");
+        }
+        if (lat < -90.0 || lat > 90.0) {
+            throw new BadRequestException(label + " latitude must be between -90 and 90.", "INVALID_COORDINATES");
+        }
+        if (lon < -180.0 || lon > 180.0) {
+            throw new BadRequestException(label + " longitude must be between -180 and 180.", "INVALID_COORDINATES");
+        }
     }
 
     private List<CoordinateDto> buildWaypoints(

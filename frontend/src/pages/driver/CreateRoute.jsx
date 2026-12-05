@@ -227,11 +227,26 @@ export function CreateRoute() {
     setStops(copy);
   };
 
+  const isValidCoord = (pt) => {
+    if (!pt || pt.lat === null || pt.lat === undefined || pt.lon === null || pt.lon === undefined) return false;
+    const lat = Number(pt.lat);
+    const lon = Number(pt.lon);
+    return Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+  };
+
   const handlePreview = async (e) => {
     e.preventDefault();
     setError(null);
-    if (!start || !destination) {
-      setError('Please select both a starting location and final destination.');
+    if (!isValidCoord(start) || !isValidCoord(destination)) {
+      setError('Please select valid origin and destination coordinates from search suggestions or the map.');
+      return;
+    }
+    if (
+      stops.length === 0 &&
+      Math.abs(Number(start.lat) - Number(destination.lat)) < 0.0001 &&
+      Math.abs(Number(start.lon) - Number(destination.lon)) < 0.0001
+    ) {
+      setError('Starting location and destination cannot be the same location.');
       return;
     }
 

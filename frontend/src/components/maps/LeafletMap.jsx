@@ -50,6 +50,7 @@ export function LeafletMap({
           eventHandlers={{
             tileerror: () => setTileError(true),
             tileload: () => setTileError(false),
+            load: () => setTileError(false),
           }}
         />
         <MapBehaviorController boundsPoints={boundsPoints} recenterSignal={recenterSignal} />

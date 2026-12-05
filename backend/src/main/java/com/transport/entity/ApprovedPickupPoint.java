@@ -1,8 +1,12 @@
 package com.transport.entity;
 
+import com.transport.config.MySqlSrid4326GeometryJdbcType;
 import com.transport.enums.ApprovalStatus;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcType;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.locationtech.jts.geom.Point;
 
 import java.util.UUID;
@@ -17,13 +21,16 @@ import java.util.UUID;
 public class ApprovedPickupPoint {
 
     @Id
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(columnDefinition = "CHAR(36)", length = 36)
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "route_id", nullable = false)
     private Route route;
 
-    @Column(name = "location", nullable = false, columnDefinition = "geometry(Point, 4326)")
+    @JdbcType(MySqlSrid4326GeometryJdbcType.class)
+    @Column(name = "location", nullable = false, columnDefinition = "POINT SRID 4326")
     private Point location;
 
     @Column(name = "location_name", nullable = false, length = 255)

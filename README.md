@@ -12,7 +12,7 @@ A production-oriented, full-stack web application for **local buses, private bus
 - [Technology Stack](#technology-stack)
 - [System Architecture](#system-architecture)
 - [Driver & Passenger Workflows](#driver--passenger-workflows)
-- [PostgreSQL & PostGIS Database Design](#postgresql--postgis-database-design)
+- [MySQL 8 & Spatial Database Design](#mysql-8--spatial-database-design)
 - [Intelligent Route Matching Algorithm](#intelligent-route-matching-algorithm)
 - [Road-Based ETA Calculation](#road-based-eta-calculation)
 - [Spring Security & JWT Authentication](#spring-security--jwt-authentication)
@@ -32,7 +32,7 @@ A production-oriented, full-stack web application for **local buses, private bus
 Public and private buses serving intercity corridors and intermediate towns rarely publish live arrival visibility for passengers waiting between major terminals. This system bridges that gap by:
 
 1. Allowing drivers to register buses, build actual road-routed corridors with intermediate stops and pickup policies (`FIXED_STOPS`, `FLEXIBLE_PICKUP`, `BOTH`), and stream live browser GPS telemetry.
-2. Using **PostgreSQL + PostGIS** spatial queries combined with **JTS ordered segment projection** so passengers at intermediate locations only discover buses heading in the right direction that have not yet passed their pickup point.
+2. Using **MySQL 8 Spatial** (`SPATIAL INDEX`, `MBRIntersects`, ellipsoidal `ST_Distance` on `SRID 4326`) combined with **JTS ordered segment projection** so passengers at intermediate locations only discover buses heading in the right direction that have not yet passed their pickup point.
 3. Calculating **road-based ETAs** over remaining route segments with Caffeine caching, stop delays, and stale-GPS suppression.
 4. Delivering live bus movement and trip lifecycle updates over authenticated **Spring WebSocket + STOMP** channels without exposing API keys or sensitive user data.
 
@@ -45,11 +45,11 @@ Public and private buses serving intercity corridors and intermediate towns rare
 - **Spring Web MVC** & **Spring RestClient** (for Geoapify)
 - **Spring Security** & **JJWT 0.12.6** (stateless JWT + rotated refresh sessions)
 - **Spring Data JPA**, **Hibernate 7**, **Hibernate Spatial**, **JTS Topology Suite**
-- **PostgreSQL** with **PostGIS** (`SRID 4326`)
-- **Flyway** (`V1`–`V4` schema, spatial GiST indexes, and partial unique indexes)
+- **MySQL 8** (`SRID 4326` spatial columns & R-tree `SPATIAL INDEX`)
+- **Flyway** (`V1`–`V3` schema, spatial indexes, and virtual-column uniqueness constraints)
 - **Spring WebSocket + STOMP** (native WebSocket transport)
 - **Spring Scheduler**, **Caffeine Cache**, **Bucket4j** (rate limiting), **Springdoc OpenAPI**
-- **JUnit 6**, **Mockito**, **MockMvc**, **Testcontainers** (`postgis/postgis:16-3.4-alpine`)
+- **JUnit 6**, **Mockito**, **MockMvc**, **Testcontainers** (`mysql:8.0.46`)
 
 ### Frontend
 - **React 19** (strictly `.jsx` and `.js`, no TypeScript) & **Vite 8**
@@ -71,12 +71,12 @@ Spring Boot Modular Monolith
   ├─ SecurityFilterChain (JWT) + Bucket4j RateLimitFilter
   ├─ StompAuthChannelInterceptor (CONNECT JWT + SEND/SUBSCRIBE authorization)
   ├─ LocationService (Coordinate, accuracy, jump, sequence, session & deviation checks)
-  ├─ RouteMatchingService (PostGIS ST_DWithin + JTS ordered segment matching)
+  ├─ RouteMatchingService (MySQL 8 Spatial MBRIntersects/ST_Distance + JTS segment matching)
   ├─ EtaService (Road-segment distance/duration + stop delays + Caffeine cache)
   ├─ GeoapifyService (Centralized RestClient + retries + RPS throttling + tile proxy)
   ├─ Schedulers (TrackingMonitor, TripExpiryScheduler, DataRetentionScheduler)
   ▼
-PostgreSQL + PostGIS (Flyway-managed schema, GiST & partial unique indexes)
+MySQL 8 (Flyway-managed schema, SPATIAL indexes & virtual-column unique constraints)
   │
   ▼ (Authorized STOMP broadcasts: /topic/trip/{id}/..., /user/queue/...)
 Passenger React App (.jsx)
@@ -91,7 +91,7 @@ Passenger React App (.jsx)
 2. Grant browser GPS permission on the Driver Dashboard.
 3. Register one or more buses (`/driver/buses/new`) with normalized Indian registration validation (`MP09AB1234` / `22BH1234AB`).
 4. Create a route (`/driver/routes/new`) using Geoapify autocomplete or map picker, add/reorder intermediate stops, choose `FIXED_STOPS`, `FLEXIBLE_PICKUP`, or `BOTH`, preview road alternatives (`/driver/routes/preview`), and confirm the route.
-5. Start a trip from the Dashboard. Database partial unique indexes enforce **at most one active trip per driver and per bus**.
+5. Start a trip from the Dashboard. Virtual generated column unique constraints in MySQL 8 enforce **at most one active trip per driver and per bus**.
 6. Keep `/driver/active-trip` open to stream `navigator.geolocation.watchPosition` updates every ~4–5 seconds, respond to passenger pickup requests when safely stopped, or stop/interrupt the trip.
 
 ### Passenger Workflow
@@ -102,23 +102,22 @@ Passenger React App (.jsx)
 
 ---
 
-## PostgreSQL & PostGIS Database Design
+## MySQL 8 & Spatial Database Design
 
 Managed via Flyway migrations in `backend/src/main/resources/db/migration/`:
-- `V1__enable_postgis.sql`: Enables `postgis` and `pgcrypto`.
-- `V2__create_tables.sql`: Creates `users`, `buses`, `routes`, `route_stops`, `route_segments`, `approved_pickup_points`, `approved_pickup_zones`, `trips`, `passenger_tracking_history`, `pickup_requests`, `location_history`, and `refresh_sessions`.
-- `V3__create_indexes.sql`: Creates GiST spatial indexes on all `geometry(..., 4326)` columns and B-tree indexes for trip, user, and history queries.
-- `V4__add_constraints.sql`: Adds role/status `CHECK` constraints, unique `(mobile_number, role)`, unique `registration_number`, unique GPS `(trip_id, tracking_session_id, sequence_number)`, and partial unique indexes:
-  - `uq_active_trip_driver ON trips (driver_id) WHERE status = 'ACTIVE'`
-  - `uq_active_trip_bus ON trips (bus_id) WHERE status = 'ACTIVE'`
-  - `uq_active_passenger_tracking ON passenger_tracking_history (passenger_id, trip_id) WHERE status = 'TRACKING'`
+- `V1__create_tables.sql`: Creates `users`, `buses`, `routes`, `route_stops`, `route_segments`, `approved_pickup_points`, `approved_pickup_zones`, `trips`, `passenger_tracking_history`, `pickup_requests`, `location_history`, and `refresh_sessions` using `CHAR(36)` UUIDs, `DATETIME(6)` UTC timestamps, and `SRID 4326` geometry columns (`POINT`, `LINESTRING`, `POLYGON`, `GEOMETRY`).
+- `V2__create_indexes.sql`: Creates MySQL 8 R-tree `SPATIAL INDEX`es on all `NOT NULL SRID 4326` geometry columns and B-tree indexes for trip, user, and history queries.
+- `V3__add_constraints.sql`: Adds role/status `CHECK` constraints, unique `(mobile_number, role)`, unique `registration_number`, unique GPS `(trip_id, tracking_session_id, sequence_number)`, and virtual-column uniqueness constraints replacing partial unique indexes:
+  - `uq_active_trip_driver` on `trips.active_driver_id` (`CASE WHEN status = 'ACTIVE' THEN driver_id ELSE NULL END`)
+  - `uq_active_trip_bus` on `trips.active_bus_id` (`CASE WHEN status = 'ACTIVE' THEN bus_id ELSE NULL END`)
+  - `uq_active_passenger_tracking` on `passenger_tracking_history.active_passenger_trip_key`
 
 ---
 
 ## Intelligent Route Matching Algorithm
 
 Implemented in `RouteMatchingService.java`:
-1. **PostGIS Candidate Filtering**: Uses `ST_DWithin` with `::geography` casts (true meter calculations on SRID 4326) and GiST indexes to retrieve only `ACTIVE` trips (`LIVE` or `DELAYED`, not `OFF_ROUTE`/`REVERSING`) whose confirmed route snapshot passes near both pickup and destination.
+1. **MySQL 8 Spatial Candidate Filtering**: Uses `MBRIntersects` (utilizing R-tree `SPATIAL INDEX`es) and ellipsoidal `ST_Distance` (returning meters on `SRID 4326`) to retrieve only `ACTIVE` trips (`LIVE` or `DELAYED`, not `OFF_ROUTE`/`REVERSING`) whose confirmed route snapshot passes near both pickup and destination. `MySqlSrid4326GeometryJdbcType` transparently bridges JTS `(lon, lat)` and MySQL 8 `SRID 4326` `(lat, lon)` axis order.
 2. **Ordered Segment Projection (Loops & Self-Intersections)**: Projects pickup and destination onto ordered `route_segments`, grouping local minima separately so loop/repeated-visit routes evaluate each visit in sequence.
 3. **Direction & Passed-Pickup Validation**: Enforces `busProgress - tolerance <= pickupProgress < destinationProgress`, rejecting opposite-direction buses, destinations behind pickup, and buses that already passed the pickup.
 4. **Heading-Aware Snapping**: `LocationService` penalizes segments whose bearing conflicts with the bus's travel heading (>110° difference) to prevent snapping to opposite carriageways on divided highways.
@@ -200,13 +199,13 @@ Copy `backend/.env.example` and `frontend/.env.example` and supply real environm
 
 ## Local Development & Docker Setup
 
-### 1. Using Docker Compose (PostGIS + Backend)
+### 1. Using Docker Compose (MySQL 8 + Backend)
 ```bash
 docker compose up --build
 ```
 
 ### 2. Running Backend Locally
-Ensure PostgreSQL 16+ with PostGIS extension is running, then export environment variables from `backend/.env.example` and run:
+Ensure MySQL 8.0+ is running on port `3306` (`transport_db` is auto-created if `createDatabaseIfNotExist=true`), configure `DATABASE_PASSWORD` (and `GEOAPIFY_API_KEY`) in your environment variables, and run:
 ```bash
 cd backend
 ./mvnw spring-boot:run
@@ -229,7 +228,7 @@ cd backend
 ./mvnw test
 ./mvnw package -DskipTests
 ```
-*(Note: `PostgisIntegrationTest` uses Testcontainers `postgis/postgis:16-3.4-alpine` and automatically skips if Docker is unavailable in the local environment.)*
+*(Note: `MysqlSpatialIntegrationTest` uses Testcontainers `mysql:8.0.46` and automatically skips if Docker is unavailable in the local environment.)*
 
 ### Frontend Lint, Unit Tests, E2E & Production Build
 ```bash
@@ -243,7 +242,7 @@ npm run build
 
 ## Deployment Guide
 
-- **PostgreSQL + PostGIS (Supabase / Managed PostgreSQL)**: Enable `postgis` extension and use a direct/session-mode JDBC connection string (`?sslmode=require`) compatible with Flyway migrations, prepared statements, and transactions.
+- **MySQL 8 Database**: Use MySQL 8.0+ with `useSSL=true` in production (`jdbc:mysql://<host>:3306/transport_db?useSSL=true&serverTimezone=UTC`).
 - **Backend (Render via Docker)**: Deploy `backend/Dockerfile` with `SPRING_PROFILES_ACTIVE=prod`, `SWAGGER_ENABLED=false`, strong `JWT_SECRET`, `GEOAPIFY_API_KEY`, and `CORS_ALLOWED_ORIGINS` set to your Vercel domain.
 - **Frontend (Vercel)**: Set Root Directory to `frontend`, configure `VITE_API_BASE_URL` (`https://...`) and `VITE_WS_URL` (`wss://...`). `frontend/vercel.json` handles React Router SPA rewrites.
 
@@ -255,5 +254,5 @@ npm run build
 - **Vehicle Ownership Verification**: Registration validation confirms Indian plate format only (`OWNERSHIP_UNVERIFIED`); genuine ownership requires external Vahan/RTO integration.
 - **OTP & SMS Costs**: `OTP_ENABLED=false` avoids unconfigured/fake SMS verification; enabling OTP in production requires integrating a paid SMS provider.
 - **Geoapify Free-Tier Quota**: Limited to 3,000 shared credits/day; heavy map tile or routing traffic requires upgrading the Geoapify plan or self-hosting tiles.
-- **Free Hosting Cold Starts**: Free-tier services (e.g., Render free tier) sleep after inactivity and drop in-memory WebSocket connections; active trips persist in PostgreSQL and recover automatically on restart, requiring fresh driver GPS pings before returning to `LIVE`.
+- **Free Hosting Cold Starts**: Free-tier services (e.g., Render free tier) sleep after inactivity and drop in-memory WebSocket connections; active trips persist in MySQL 8 and recover automatically on restart, requiring fresh driver GPS pings before returning to `LIVE`.
 - **Spatial Matching Uncertainty**: In multi-level flyovers or tight parallel service roads without elevation data, flexible roadside pickups return `CONFIRMATION_REQUIRED` rather than guaranteeing boarding.

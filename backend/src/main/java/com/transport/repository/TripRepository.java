@@ -40,18 +40,26 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
             FROM trips t
             WHERE t.status = 'ACTIVE'
               AND t.tracking_status IN ('LIVE', 'DELAYED')
-              AND ST_DWithin(
-                  t.confirmed_route_snapshot::geography,
-                  ST_SetSRID(ST_MakePoint(:pickupLon, :pickupLat), 4326)::geography,
-                  :pickupRadiusMeters
+              AND MBRIntersects(
+                  ST_GeomFromText(:pickupBboxWkt, 4326, 'axis-order=long-lat'),
+                  t.confirmed_route_snapshot
               )
-              AND ST_DWithin(
-                  t.confirmed_route_snapshot::geography,
-                  ST_SetSRID(ST_MakePoint(:destLon, :destLat), 4326)::geography,
-                  :destRadiusMeters
+              AND MBRIntersects(
+                  ST_GeomFromText(:destBboxWkt, 4326, 'axis-order=long-lat'),
+                  t.confirmed_route_snapshot
               )
+              AND ST_Distance(
+                  t.confirmed_route_snapshot,
+                  ST_GeomFromText(CONCAT('POINT(', :pickupLon, ' ', :pickupLat, ')'), 4326, 'axis-order=long-lat')
+              ) <= :pickupRadiusMeters
+              AND ST_Distance(
+                  t.confirmed_route_snapshot,
+                  ST_GeomFromText(CONCAT('POINT(', :destLon, ' ', :destLat, ')'), 4326, 'axis-order=long-lat')
+              ) <= :destRadiusMeters
             """, nativeQuery = true)
-    List<UUID> findCandidateActiveTripIds(
+    List<String> findCandidateActiveTripIds(
+            @Param("pickupBboxWkt") String pickupBboxWkt,
+            @Param("destBboxWkt") String destBboxWkt,
             @Param("pickupLat") double pickupLat,
             @Param("pickupLon") double pickupLon,
             @Param("pickupRadiusMeters") double pickupRadiusMeters,
@@ -64,13 +72,17 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
             SELECT t.id
             FROM trips t
             WHERE t.status = 'ACTIVE'
-              AND ST_DWithin(
-                  t.confirmed_route_snapshot::geography,
-                  ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography,
-                  :radiusMeters
+              AND MBRIntersects(
+                  ST_GeomFromText(:bboxWkt, 4326, 'axis-order=long-lat'),
+                  t.confirmed_route_snapshot
               )
+              AND ST_Distance(
+                  t.confirmed_route_snapshot,
+                  ST_GeomFromText(CONCAT('POINT(', :lon, ' ', :lat, ')'), 4326, 'axis-order=long-lat')
+              ) <= :radiusMeters
             """, nativeQuery = true)
-    List<UUID> findActiveTripIdsNearPoint(
+    List<String> findActiveTripIdsNearPoint(
+            @Param("bboxWkt") String bboxWkt,
             @Param("lat") double lat,
             @Param("lon") double lon,
             @Param("radiusMeters") double radiusMeters
@@ -79,7 +91,7 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     @Modifying
     @Query(value = """
             UPDATE trips
-            SET latest_location = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326),
+            SET latest_location = ST_GeomFromText(CONCAT('POINT(', :lon, ' ', :lat, ')'), 4326, 'axis-order=long-lat'),
                 latest_speed = :speed,
                 latest_heading = :heading,
                 latest_accuracy = :accuracy,
@@ -101,7 +113,7 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
               )
             """, nativeQuery = true)
     int atomicUpdateLocation(
-            @Param("tripId") UUID tripId,
+            @Param("tripId") String tripId,
             @Param("lat") double lat,
             @Param("lon") double lon,
             @Param("speed") Double speed,

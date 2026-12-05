@@ -53,5 +53,12 @@ class IndianValidatorsAndGeometryTest {
         ));
         assertThat(GeometryUtils.extractOrderedLineCoordinates(mls)).hasSize(2);
         assertThat(GeometryUtils.flattenOrderedVertices(mls)).hasSize(3);
+
+        var pt = GeometryUtils.createPoint(22.7196, 91.7362);
+        var swapped = GeometryUtils.swapXY(pt);
+        assertThat(swapped.getX()).isEqualTo(22.7196);
+        assertThat(swapped.getY()).isEqualTo(91.7362);
+        assertThat(swapped.getSRID()).isEqualTo(4326);
+        assertThat(GeometryUtils.buildBoundingBoxWkt(22.7196, 75.8577, 600.0)).startsWith("POLYGON((");
     }
 }

@@ -58,7 +58,7 @@ public class SecurityConfig {
                                     "/api/v1/auth/forgot-password",
                                     "/api/v1/auth/reset-password"
                             ).permitAll()
-                            .requestMatchers(HttpMethod.GET, "/api/v1/locations/tiles/**").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/v1/locations/tiles/**", "/api/v1/locations/map-config").permitAll()
                             .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                             .requestMatchers("/ws/**").permitAll();
 

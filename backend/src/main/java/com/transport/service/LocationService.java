@@ -104,7 +104,7 @@ public class LocationService {
 
         TrackingStatus previousTrackingStatus = trip.getTrackingStatus();
         int updatedRows = tripRepository.atomicUpdateLocation(
-                tripId,
+                tripId.toString(),
                 lat,
                 lon,
                 request.getSpeed(),
