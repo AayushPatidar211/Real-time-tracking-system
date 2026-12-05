@@ -1,0 +1,99 @@
+package com.transport;
+
+import com.transport.config.AppProperties;
+import com.transport.config.CorsConfig;
+import com.transport.config.SecurityConfig;
+import com.transport.controller.AuthController;
+import com.transport.controller.BusController;
+import com.transport.controller.PassengerController;
+import com.transport.entity.User;
+import com.transport.enums.UserRole;
+import com.transport.security.JwtAuthenticationFilter;
+import com.transport.security.RateLimitFilter;
+import com.transport.security.RestAccessDeniedHandler;
+import com.transport.security.RestAuthenticationEntryPoint;
+import com.transport.service.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(controllers = {AuthController.class, BusController.class, PassengerController.class})
+@Import({
+        SecurityConfig.class,
+        CorsConfig.class,
+        AppProperties.class,
+        JwtService.class,
+        JwtAuthenticationFilter.class,
+        RateLimitFilter.class,
+        RateLimitService.class,
+        RestAuthenticationEntryPoint.class,
+        RestAccessDeniedHandler.class
+})
+class AuthAndBusSecurityMockMvcTest {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JwtService jwtService;
+
+    @MockitoBean private AuthService authService;
+    @MockitoBean private BusService busService;
+    @MockitoBean private RouteMatchingService routeMatchingService;
+    @MockitoBean private TrackingService trackingService;
+    @MockitoBean private HistoryService historyService;
+
+    @Test
+    void shouldRejectUnauthenticatedAccessToProtectedEndpoints() throws Exception {
+        mockMvc.perform(get("/api/v1/buses/my-buses"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void shouldEnforceDriverAndPassengerRolesStrictly() throws Exception {
+        User passenger = User.builder().id(UUID.randomUUID()).mobileNumber("+919876543210").role(UserRole.PASSENGER).build();
+        User driver = User.builder().id(UUID.randomUUID()).mobileNumber("+919876543211").role(UserRole.DRIVER).build();
+
+        String passengerToken = jwtService.generateAccessToken(passenger);
+        String driverToken = jwtService.generateAccessToken(driver);
+
+        // Passenger cannot access driver bus endpoints
+        mockMvc.perform(get("/api/v1/buses/my-buses")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + passengerToken))
+                .andExpect(status().isForbidden());
+
+        // Driver cannot access passenger search endpoints
+        mockMvc.perform(post("/api/v1/passenger/search")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pickup\":{\"lat\":22.7,\"lon\":75.8},\"destination\":{\"lat\":23.1,\"lon\":75.7}}"))
+                .andExpect(status().isForbidden());
+
+        // Driver can access own buses
+        when(busService.getMyBuses(driver.getId())).thenReturn(List.of());
+        mockMvc.perform(get("/api/v1/buses/my-buses")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+    }
+
+    @Test
+    void shouldReturnNotImplementedForDisabledOtpEndpoints() throws Exception {
+        when(authService.isOtpEnabled()).thenReturn(false);
+        mockMvc.perform(post("/api/v1/auth/forgot-password"))
+                .andExpect(status().isNotImplemented())
+                .andExpect(jsonPath("$.code").value("OTP_DISABLED"));
+    }
+}

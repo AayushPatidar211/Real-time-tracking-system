@@ -1,0 +1,120 @@
+package com.transport;
+
+import com.transport.config.AppProperties;
+import com.transport.dto.request.GpsLocationUpdateRequest;
+import com.transport.dto.response.TripLocationEvent;
+import com.transport.entity.*;
+import com.transport.enums.RouteDeviationStatus;
+import com.transport.enums.TrackingStatus;
+import com.transport.enums.TripStatus;
+import com.transport.repository.LocationHistoryRepository;
+import com.transport.repository.RouteSegmentRepository;
+import com.transport.repository.TripRepository;
+import com.transport.service.LocationService;
+import com.transport.util.GeometryUtils;
+import com.transport.websocket.TripEventPublisher;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.LineString;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class LocationServiceTest {
+
+    @Mock private TripRepository tripRepository;
+    @Mock private RouteSegmentRepository routeSegmentRepository;
+    @Mock private LocationHistoryRepository locationHistoryRepository;
+    @Mock private TripEventPublisher eventPublisher;
+
+    private LocationService locationService;
+    private UUID driverId;
+    private UUID tripId;
+    private Trip activeTrip;
+
+    @BeforeEach
+    void setUp() {
+        locationService = new LocationService(
+                tripRepository, routeSegmentRepository, locationHistoryRepository, new AppProperties(), eventPublisher);
+        driverId = UUID.randomUUID();
+        tripId = UUID.randomUUID();
+
+        Route route = Route.builder().id(UUID.randomUUID()).build();
+        activeTrip = Trip.builder()
+                .id(tripId)
+                .driver(User.builder().id(driverId).build())
+                .route(route)
+                .status(TripStatus.ACTIVE)
+                .trackingStatus(TrackingStatus.LIVE)
+                .latestLocation(GeometryUtils.createPoint(22.72, 75.85))
+                .lastUpdatedAt(Instant.now().minusSeconds(4))
+                .lastSequenceNumber(5L)
+                .trackingSessionId("sess-1")
+                .currentSegmentIndex(0)
+                .routeProgressMeters(100.0)
+                .build();
+
+        LineString ls = GeometryUtils.factory().createLineString(new Coordinate[]{
+                new Coordinate(75.85, 22.70), new Coordinate(75.85, 22.80)
+        });
+        ls.setSRID(4326);
+        RouteSegment seg = RouteSegment.builder()
+                .route(route)
+                .segmentOrder(0)
+                .segmentGeometry(ls)
+                .distanceMeters(11000.0)
+                .cumulativeStartDistance(0.0)
+                .cumulativeEndDistance(11000.0)
+                .estimatedDurationSeconds(900.0)
+                .build();
+
+        lenient().when(tripRepository.findByIdWithDetails(tripId)).thenReturn(Optional.of(activeTrip));
+        lenient().when(routeSegmentRepository.findByRouteIdOrderBySegmentOrderAsc(route.getId())).thenReturn(List.of(seg));
+        lenient().when(locationHistoryRepository.existsByTripIdAndTrackingSessionIdAndSequenceNumber(any(), any(), anyLong()))
+                .thenReturn(false);
+    }
+
+    @Test
+    void shouldAcceptValidGpsUpdateAndPublishBroadcast() {
+        when(tripRepository.atomicUpdateLocation(any(), anyDouble(), anyDouble(), any(), any(), any(), any(),
+                anyLong(), anyString(), anyString(), anyDouble(), anyInt(), anyString())).thenReturn(1);
+
+        TripLocationEvent evt = locationService.processGpsUpdate(driverId, tripId, GpsLocationUpdateRequest.builder()
+                .lat(22.7204).lon(75.8501).accuracy(12.0).speed(10.0).heading(0.0)
+                .sequenceNumber(6L).trackingSessionId("sess-1").clientTimestamp(Instant.now()).build());
+
+        assertThat(evt.isAccepted()).isTrue();
+        assertThat(evt.getRouteDeviationStatus()).isEqualTo(RouteDeviationStatus.ON_ROUTE);
+        verify(eventPublisher).publishLocation(eq(tripId), any());
+    }
+
+    @Test
+    void shouldRejectPoorAccuracyDuplicateSequenceAndUnrealisticJump() {
+        TripLocationEvent poorAcc = locationService.processGpsUpdate(driverId, tripId, GpsLocationUpdateRequest.builder()
+                .lat(22.7204).lon(75.8501).accuracy(450.0).sequenceNumber(6L).trackingSessionId("sess-1").build());
+        assertThat(poorAcc.isAccepted()).isFalse();
+        assertThat(poorAcc.getRejectionReason()).isEqualTo("POOR_GPS_ACCURACY");
+
+        TripLocationEvent outOfOrder = locationService.processGpsUpdate(driverId, tripId, GpsLocationUpdateRequest.builder()
+                .lat(22.7204).lon(75.8501).accuracy(10.0).sequenceNumber(4L).trackingSessionId("sess-1").build());
+        assertThat(outOfOrder.isAccepted()).isFalse();
+        assertThat(outOfOrder.getRejectionReason()).isEqualTo("DUPLICATE_OR_OUT_OF_ORDER_SEQUENCE");
+
+        // 50km jump in 4 seconds -> rejected
+        TripLocationEvent jump = locationService.processGpsUpdate(driverId, tripId, GpsLocationUpdateRequest.builder()
+                .lat(23.20).lon(75.85).accuracy(10.0).sequenceNumber(6L).trackingSessionId("sess-1").build());
+        assertThat(jump.isAccepted()).isFalse();
+        assertThat(jump.getRejectionReason()).isEqualTo("UNREALISTIC_GPS_JUMP");
+    }
+}

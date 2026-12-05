@@ -1,0 +1,24 @@
+# Environments & secrets
+.env
+.env.*
+!.env.example
+
+# Backend
+backend/target/
+*.log
+*.jar
+*.war
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/playwright-report/
+frontend/test-results/
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

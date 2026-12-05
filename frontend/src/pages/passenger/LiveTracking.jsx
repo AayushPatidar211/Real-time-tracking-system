@@ -1,0 +1,464 @@
+import { AlertTriangle, Bell, Clock, Footprints, ListChecks, Radio, StopCircle } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { SkeletonCard } from '../../components/common/SkeletonCard';
+import { StatusBadge } from '../../components/common/StatusBadge';
+import { LiveTrackingMap } from '../../components/maps/LiveTrackingMap';
+import { useWebSocket } from '../../hooks/useWebSocket';
+import { extractErrorMessage } from '../../services/api';
+import { locationApiService, passengerService, pickupService } from '../../services/passengerService';
+import { formatDistance, formatRelativeTime, formatSpeed } from '../../utils/formatters';
+
+export function LiveTracking() {
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { subscribe } = useWebSocket();
+
+  const trackingIdParam = searchParams.get('trackingId');
+  const [tracking, setTracking] = useState(location.state?.tracking || null);
+  const [loading, setLoading] = useState(!location.state?.tracking);
+  const [error, setError] = useState(null);
+  const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
+  const [pickupModalOpen, setPickupModalOpen] = useState(false);
+  const [pickupNote, setPickupNote] = useState('');
+  const [pickupSent, setPickupSent] = useState(null);
+  const [walkingInfo, setWalkingInfo] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const lastEtaRefreshRef = useRef(0);
+
+  const loadTracking = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      if (trackingIdParam) {
+        const detail = await passengerService.getHistoryDetail(trackingIdParam);
+        setTracking(detail);
+      } else {
+        const activeList = await passengerService.getActiveTracking();
+        setTracking(activeList?.[0] || null);
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [trackingIdParam]);
+
+  useEffect(() => {
+    loadTracking();
+  }, [loadTracking]);
+
+  // Live STOMP subscriptions
+  useEffect(() => {
+    if (!tracking?.tripId || !tracking?.trackingId) return;
+
+    const unsubLoc = subscribe(`/topic/trip/${tracking.tripId}/location`, (evt) => {
+      if (!evt.accepted) return;
+      setTracking((prev) =>
+        prev
+          ? {
+              ...prev,
+              busLat: evt.lat,
+              busLon: evt.lon,
+              busSpeed: evt.speed,
+              busHeading: evt.heading,
+              busAccuracy: evt.accuracy,
+              gpsTrackingStatus: evt.trackingStatus,
+              busProgressMeters: evt.routeProgressMeters,
+              routeDeviationStatus: evt.routeDeviationStatus,
+              lastUpdatedAt: evt.lastUpdatedAt,
+            }
+          : prev
+      );
+
+      // Refresh ETA from backend every ~30s during live movement
+      const now = Date.now();
+      if (now - lastEtaRefreshRef.current > 30000) {
+        lastEtaRefreshRef.current = now;
+        passengerService
+          .getHistoryDetail(tracking.trackingId)
+          .then((fresh) => setTracking((prev) => (prev ? { ...prev, eta: fresh.eta } : fresh)))
+          .catch(() => {});
+      }
+    });
+
+    const unsubStatus = subscribe(`/topic/trip/${tracking.tripId}/status`, (evt) => {
+      setTracking((prev) =>
+        prev
+          ? {
+              ...prev,
+              tripStatus: evt.status,
+              interruptionReason: evt.interruptionReason,
+              trackingLifecycleStatus:
+                evt.status !== 'ACTIVE' ? 'BUS_TRIP_ENDED' : prev.trackingLifecycleStatus,
+            }
+          : prev
+      );
+    });
+
+    const unsubTrackingStatus = subscribe(`/topic/trip/${tracking.tripId}/tracking-status`, (evt) => {
+      setTracking((prev) => (prev ? { ...prev, gpsTrackingStatus: evt.trackingStatus } : prev));
+    });
+
+    const unsubRoute = subscribe(`/topic/trip/${tracking.tripId}/route`, (evt) => {
+      setTracking((prev) =>
+        prev
+          ? {
+              ...prev,
+              routeVersion: evt.routeVersion,
+              routeCoordinates: evt.coordinates,
+              stops: evt.stops,
+            }
+          : prev
+      );
+    });
+
+    return () => {
+      unsubLoc();
+      unsubStatus();
+      unsubTrackingStatus();
+      unsubRoute();
+    };
+  }, [tracking?.tripId, tracking?.trackingId, subscribe]);
+
+  const handleStopTracking = async () => {
+    if (!tracking?.trackingId) return;
+    setBusy(true);
+    try {
+      await passengerService.stopTracking(tracking.trackingId);
+      setStopConfirmOpen(false);
+      navigate('/passenger/history');
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendPickupRequest = async (e) => {
+    e.preventDefault();
+    if (!tracking) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await pickupService.createRequest({
+        tripId: tracking.tripId,
+        lat: tracking.pickupLat,
+        lon: tracking.pickupLon,
+        pickupName: tracking.pickupName,
+        note: pickupNote.trim() || undefined,
+      });
+      setPickupSent(created);
+      setPickupModalOpen(false);
+      setPickupNote('');
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLoadWalkingRoute = async () => {
+    if (!tracking) return;
+    try {
+      const nearestStop = tracking.stops?.[0];
+      const target = nearestStop
+        ? { lat: nearestStop.lat, lon: nearestStop.lon, name: nearestStop.stopName }
+        : { lat: tracking.pickupLat, lon: tracking.pickupLon, name: tracking.pickupName };
+      const walk = await locationApiService.walkingRoute(
+        { lat: tracking.pickupLat, lon: tracking.pickupLon, name: tracking.pickupName },
+        target
+      );
+      setWalkingInfo(walk);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+  };
+
+  if (loading) {
+    return <SkeletonCard lines={6} />;
+  }
+
+  if (!tracking) {
+    return (
+      <div className="bg-white border border-[#E2E8F0] rounded-xl p-10 text-center space-y-4">
+        <Radio className="w-10 h-10 text-[#94A3B8] mx-auto" />
+        <h1 className="text-xl font-semibold text-[#0F172A]">No Active Live Tracking</h1>
+        <p className="text-sm text-[#64748B]">Search for approaching buses to open a live tracking session.</p>
+        <Link
+          to="/passenger/dashboard"
+          className="inline-flex items-center justify-center px-5 h-11 rounded-lg bg-[#1677FF] text-white text-sm font-semibold"
+        >
+          Search Buses
+        </Link>
+      </div>
+    );
+  }
+
+  const tripEnded = tracking.tripStatus !== 'ACTIVE';
+  const trackingUnavailable = tracking.gpsTrackingStatus === 'UNAVAILABLE';
+  const trackingDelayed = tracking.gpsTrackingStatus === 'DELAYED';
+  const busPassedPickup =
+    tracking.busProgressMeters != null &&
+    tracking.pickupProgressMeters != null &&
+    tracking.busProgressMeters > tracking.pickupProgressMeters + 120;
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold text-[#0F172A]">
+              {tracking.busName} ({tracking.registrationNumber})
+            </h1>
+            <StatusBadge status={tracking.gpsTrackingStatus} />
+            <StatusBadge status={tracking.tripStatus} />
+            {tracking.routeDeviationStatus && <StatusBadge status={tracking.routeDeviationStatus} />}
+          </div>
+          <p className="text-sm text-[#64748B] mt-1">
+            {tracking.startName} → {tracking.destinationName}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          <Link
+            to={`/passenger/trip-progress?trackingId=${tracking.trackingId}`}
+            state={{ tracking }}
+            className="px-4 h-11 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] inline-flex items-center gap-2"
+          >
+            <ListChecks className="w-4 h-4 text-[#1677FF]" />
+            Route Progress
+          </Link>
+          {!tripEnded && (
+            <button
+              type="button"
+              onClick={() => setStopConfirmOpen(true)}
+              className="px-4 h-11 rounded-lg border border-red-200 text-[#DC2626] hover:bg-red-50 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <StopCircle className="w-4 h-4" />
+              Stop Tracking
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Lifecycle & Freshness Banners */}
+      {tripEnded && (
+        <div className="bg-slate-100 border border-slate-300 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-[#0F172A]">
+              {tracking.tripStatus === 'INTERRUPTED'
+                ? `Bus trip interrupted: ${tracking.interruptionReason || 'Operational issue'}`
+                : 'This bus trip has ended.'}
+            </p>
+            <p className="text-xs text-[#64748B]">
+              Ending the bus trip does not mark your personal journey as completed. Search for another bus if you still
+              need a ride.
+            </p>
+          </div>
+          <Link
+            to="/passenger/dashboard"
+            className="px-4 h-10 rounded-lg bg-[#1677FF] text-white text-xs font-semibold inline-flex items-center"
+          >
+            Search Buses Again
+          </Link>
+        </div>
+      )}
+
+      {!tripEnded && trackingUnavailable && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-xs text-[#DC2626] flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>
+            <strong>GPS Tracking Unavailable:</strong> No valid GPS updates received for over 120 seconds. Last known
+            position is shown for reference only—do not rely on it as live.
+          </span>
+        </div>
+      )}
+
+      {!tripEnded && trackingDelayed && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900 flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <span>
+            <strong>Tracking Delayed:</strong> Last update was {formatRelativeTime(tracking.lastUpdatedAt)}. ETA may be
+            uncertain until live telemetry resumes.
+          </span>
+        </div>
+      )}
+
+      {!tripEnded && busPassedPickup && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900">
+          This bus appears to have passed your selected pickup location.
+        </div>
+      )}
+
+      {error && <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-[#DC2626]">{error}</div>}
+      {pickupSent && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+          Pickup request sent ({pickupSent.status}). {pickupSent.disclaimer}
+        </div>
+      )}
+
+      {/* 70% Map / 30% Info Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8">
+          <LiveTrackingMap
+            routeCoordinates={tracking.routeCoordinates}
+            busLocation={
+              !trackingUnavailable && tracking.busLat != null && tracking.busLon != null
+                ? { lat: tracking.busLat, lon: tracking.busLon }
+                : null
+            }
+            busLabel={`${tracking.busName} (${tracking.registrationNumber})`}
+            pickup={{
+              lat: tracking.pickupLat,
+              lon: tracking.pickupLon,
+              name: tracking.pickupName,
+            }}
+            destination={{
+              lat: tracking.passengerDestinationLat,
+              lon: tracking.passengerDestinationLon,
+              name: tracking.passengerDestinationName,
+            }}
+            stops={tracking.stops}
+            approvedPickupPoints={tracking.approvedPickupPoints}
+            className="h-[50dvh] lg:h-[620px] w-full"
+          />
+        </div>
+
+        <div className="lg:col-span-4 space-y-4">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
+            <div>
+              <p className="text-xs text-[#64748B] flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" /> Approximate ETA to Pickup
+              </p>
+              <p className="text-xl font-semibold text-[#0F172A] mt-0.5">
+                {tracking.eta?.displayText || 'ETA unavailable'}
+              </p>
+              {tracking.eta?.reason && <p className="text-xs text-amber-700 mt-1">{tracking.eta.reason}</p>}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs bg-[#F5F7FA] rounded-lg p-3.5">
+              <div>
+                <p className="text-[#64748B]">Remaining Distance</p>
+                <p className="font-semibold text-[#0F172A] mt-0.5">
+                  {formatDistance(tracking.eta?.remainingRoadDistanceMeters)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#64748B]">Bus Speed</p>
+                <p className="font-semibold text-[#0F172A] mt-0.5">{formatSpeed(tracking.busSpeed)}</p>
+              </div>
+              <div>
+                <p className="text-[#64748B]">To Destination</p>
+                <p className="font-semibold text-[#0F172A] mt-0.5">
+                  {formatDistance(tracking.eta?.remainingToDestinationMeters)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#64748B]">Last Update</p>
+                <p className="font-semibold text-[#0F172A] mt-0.5">{formatRelativeTime(tracking.lastUpdatedAt)}</p>
+              </div>
+            </div>
+
+            <div className="text-xs space-y-1.5 pt-2 border-t border-[#F1F5F9]">
+              <p className="text-[#0F172A]">
+                <strong>Your Pickup:</strong> {tracking.pickupName}
+              </p>
+              <p className="text-[#0F172A]">
+                <strong>Destination:</strong> {tracking.passengerDestinationName}
+              </p>
+              {tracking.pickupGuidance && <p className="text-[#64748B]">{tracking.pickupGuidance}</p>}
+            </div>
+
+            {!tripEnded && (
+              <div className="space-y-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setPickupModalOpen(true)}
+                  className="w-full h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Bell className="w-4 h-4" />
+                  Request Pickup
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoadWalkingRoute}
+                  className="w-full h-10 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] hover:bg-slate-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Footprints className="w-4 h-4 text-[#1677FF]" />
+                  Check Walking Distance to Stop
+                </button>
+              </div>
+            )}
+
+            {walkingInfo && (
+              <div className="text-xs bg-[#EAF2FF] text-[#0F172A] rounded-lg p-3">
+                Walking distance: <strong>{formatDistance(walkingInfo.distanceMeters)}</strong> (~
+                {Math.max(1, Math.round((walkingInfo.estimatedDurationSeconds || 60) / 60))} min walk)
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <ConfirmModal
+        open={stopConfirmOpen}
+        title="Stop Tracking This Bus?"
+        message="This stops your passenger tracking session without affecting the bus trip."
+        confirmLabel="Stop Tracking"
+        danger
+        loading={busy}
+        onConfirm={handleStopTracking}
+        onCancel={() => setStopConfirmOpen(false)}
+      />
+
+      {pickupModalOpen && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <form
+            onSubmit={handleSendPickupRequest}
+            className="bg-white rounded-xl border border-[#E2E8F0] shadow-xl max-w-md w-full p-6 space-y-4"
+          >
+            <h3 className="text-lg font-semibold text-[#0F172A]">Send Pickup Request</h3>
+            <p className="text-xs text-[#64748B]">
+              Let the driver know you are waiting at <strong>{tracking.pickupName}</strong>. Driver acknowledgement does
+              not guarantee boarding or seat availability.
+            </p>
+            <div>
+              <label htmlFor="pickupNote" className="block text-sm font-medium text-[#0F172A] mb-1.5">
+                Optional Note (Landmark / Clothing)
+              </label>
+              <input
+                id="pickupNote"
+                type="text"
+                maxLength={200}
+                placeholder="Near petrol pump, blue shirt"
+                value={pickupNote}
+                onChange={(e) => setPickupNote(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setPickupModalOpen(false)}
+                className="px-4 h-10 rounded-lg border border-[#CBD5E1] text-sm font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="px-5 h-10 rounded-lg bg-[#1677FF] text-white text-sm font-semibold cursor-pointer"
+              >
+                {busy ? 'Sending...' : 'Send Request'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

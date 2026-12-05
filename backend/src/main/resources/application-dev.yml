@@ -1,0 +1,12 @@
+spring:
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    com.transport: DEBUG
+    org.springframework.security: INFO
+    org.springframework.web.socket: INFO

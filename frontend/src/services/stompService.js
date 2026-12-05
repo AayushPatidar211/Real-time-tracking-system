@@ -1,0 +1,158 @@
+import { Client } from '@stomp/stompjs';
+import { getWsUrl } from '../utils/geoUtils';
+import { refreshAccessToken, tokenStorage } from './api';
+
+class StompService {
+  constructor() {
+    this.client = null;
+    this.subscriptions = new Map();
+    this.statusListeners = new Set();
+    this.connected = false;
+  }
+
+  onStatusChange(listener) {
+    this.statusListeners.add(listener);
+    listener(this.connected);
+    return () => this.statusListeners.delete(listener);
+  }
+
+  emitStatus(isConnected) {
+    this.connected = isConnected;
+    this.statusListeners.forEach((fn) => fn(isConnected));
+  }
+
+  connect() {
+    const token = tokenStorage.getAccessToken();
+    if (!token) return;
+    if (this.client && this.client.active) return;
+
+    this.client = new Client({
+      brokerURL: getWsUrl(),
+      reconnectDelay: 4000,
+      heartbeatIncoming: 10000,
+      heartbeatOutgoing: 10000,
+      beforeConnect: async () => {
+        let currentToken = tokenStorage.getAccessToken();
+        if (!currentToken && tokenStorage.getRefreshToken()) {
+          try {
+            currentToken = await refreshAccessToken();
+          } catch {
+            // Token refresh failed; connection will fail cleanly
+          }
+        }
+        if (this.client) {
+          this.client.connectHeaders = {
+            Authorization: currentToken ? `Bearer ${currentToken}` : '',
+          };
+        }
+      },
+      onConnect: () => {
+        this.emitStatus(true);
+        // Restore active subscriptions on reconnect
+        this.subscriptions.forEach((entry, destination) => {
+          if (entry.stompSub) {
+            try {
+              entry.stompSub.unsubscribe();
+            } catch {
+              // ignore
+            }
+          }
+          entry.stompSub = this.client.subscribe(destination, (frame) => {
+            try {
+              const payload = JSON.parse(frame.body);
+              entry.callbacks.forEach((cb) => cb(payload));
+            } catch {
+              // ignore malformed payload
+            }
+          });
+        });
+      },
+      onDisconnect: () => {
+        this.emitStatus(false);
+      },
+      onWebSocketClose: () => {
+        this.emitStatus(false);
+      },
+      onStompError: async (frame) => {
+        this.emitStatus(false);
+        const msg = frame?.headers?.message || '';
+        if (msg.toLowerCase().includes('token') || msg.toLowerCase().includes('jwt')) {
+          try {
+            await refreshAccessToken();
+          } catch {
+            // ignore
+          }
+        }
+      },
+    });
+
+    this.client.activate();
+  }
+
+  disconnect() {
+    if (this.client) {
+      this.subscriptions.forEach((entry) => {
+        if (entry.stompSub) {
+          try {
+            entry.stompSub.unsubscribe();
+          } catch {
+            // ignore
+          }
+          entry.stompSub = null;
+        }
+      });
+      this.client.deactivate();
+      this.client = null;
+    }
+    this.emitStatus(false);
+  }
+
+  subscribe(destination, callback) {
+    let entry = this.subscriptions.get(destination);
+    if (!entry) {
+      entry = { callbacks: new Set(), stompSub: null };
+      this.subscriptions.set(destination, entry);
+    }
+    entry.callbacks.add(callback);
+
+    if (this.client?.connected && !entry.stompSub) {
+      entry.stompSub = this.client.subscribe(destination, (frame) => {
+        try {
+          const payload = JSON.parse(frame.body);
+          entry.callbacks.forEach((cb) => cb(payload));
+        } catch {
+          // ignore
+        }
+      });
+    }
+
+    return () => {
+      const current = this.subscriptions.get(destination);
+      if (!current) return;
+      current.callbacks.delete(callback);
+      if (current.callbacks.size === 0) {
+        if (current.stompSub) {
+          try {
+            current.stompSub.unsubscribe();
+          } catch {
+            // ignore
+          }
+        }
+        this.subscriptions.delete(destination);
+      }
+    };
+  }
+
+  publish(destination, body) {
+    if (!this.client?.connected) {
+      return false;
+    }
+    this.client.publish({
+      destination,
+      body: JSON.stringify(body),
+    });
+    return true;
+  }
+}
+
+export const stompService = new StompService();
