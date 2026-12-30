@@ -85,7 +85,7 @@ public class TripService {
         LocationService.SegmentMatchResult initialMatch = locationService.matchOntoSegments(
                 request.getLat(), request.getLon(),
                 request.getHeading(), request.getSpeed(),
-                segments, 0, 0.0, appProperties.getTracking().getMaxRouteDeviationMeters());
+                segments, 0, 0.0, locationService.effectiveMaxDeviationMeters(request.getAccuracy()));
 
         Instant now = Instant.now();
         String sessionId = (request.getTrackingSessionId() != null && !request.getTrackingSessionId().isBlank())
@@ -230,7 +230,7 @@ public class TripService {
             LocationService.SegmentMatchResult match = locationService.matchOntoSegments(
                     trip.getLatestLocation().getY(), trip.getLatestLocation().getX(),
                     trip.getLatestHeading(), trip.getLatestSpeed(),
-                    segments, 0, 0.0, appProperties.getTracking().getMaxRouteDeviationMeters());
+                    segments, 0, 0.0, locationService.effectiveMaxDeviationMeters(trip.getLatestAccuracy()));
             trip.setRouteProgressMeters(match.progressMeters());
             trip.setCurrentSegmentIndex(match.segmentIndex());
             trip.setRouteDeviationStatus(match.deviationStatus());

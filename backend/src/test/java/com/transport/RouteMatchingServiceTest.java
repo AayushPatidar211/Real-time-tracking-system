@@ -205,6 +205,43 @@ class RouteMatchingServiceTest {
         assertThat(result.get().getPickupProgressMeters()).isGreaterThan(20000.0);
     }
 
+    @Test
+    void shouldMatchIntermediateTownWithinSearchRadiusOnBothPolicyRouteWithoutStop() {
+        Route route = createStraightRoute(PickupPolicy.BOTH);
+        List<RouteSegment> segments = createStraightSegments(route);
+        Trip trip = createActiveTrip(route, 22.71, 75.95, 1000.0, RouteDeviationStatus.ON_ROUTE);
+
+        mockRouteData(route.getId(), segments, List.of(), List.of(), List.of());
+        when(etaService.calculateEta(any(), any(), any(), anyDouble(), anyDouble(), anyDouble()))
+                .thenReturn(EtaEstimateDto.builder().etaAvailable(true).etaSeconds(900).displayText("Approximately 15 mins").build());
+
+        // Town centroid ~1.4 km off highway corridor (lon 75.9635 vs 75.9500)
+        Optional<AvailableBusResponse> result = routeMatchingService.evaluateTripMatch(
+                trip, 22.82, 75.9635, 23.00, 75.95, 2500.0, 2500.0);
+
+        assertThat(result).isPresent();
+        assertThat(result.get().getPickupEligibilityStatus()).isEqualTo("CONFIRMATION_REQUIRED");
+        assertThat(result.get().isDriverAcknowledgementRequired()).isTrue();
+    }
+
+    @Test
+    void shouldMatchFixedStopsWhenBoardingAtRouteOriginBeforeDeparture() {
+        Route route = createStraightRoute(PickupPolicy.FIXED_STOPS);
+        List<RouteSegment> segments = createStraightSegments(route);
+        Trip trip = createActiveTrip(route, 22.70, 75.95, 50.0, RouteDeviationStatus.ON_ROUTE);
+
+        mockRouteData(route.getId(), segments, List.of(), List.of(), List.of());
+        when(etaService.calculateEta(any(), any(), any(), anyDouble(), anyDouble(), anyDouble()))
+                .thenReturn(EtaEstimateDto.builder().etaAvailable(true).etaSeconds(1800).displayText("Approximately 30 mins").build());
+
+        Optional<AvailableBusResponse> result = routeMatchingService.evaluateTripMatch(
+                trip, 22.7005, 75.9502, 23.00, 75.95, 2500.0, 2500.0);
+
+        assertThat(result).isPresent();
+        assertThat(result.get().getEligiblePickupName()).isEqualTo("Indore");
+        assertThat(result.get().getPickupEligibilityStatus()).isEqualTo("ELIGIBLE");
+    }
+
     private void mockRouteData(
             UUID routeId,
             List<RouteSegment> segments,

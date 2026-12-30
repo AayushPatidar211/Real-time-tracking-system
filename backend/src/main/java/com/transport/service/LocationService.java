@@ -98,9 +98,10 @@ public class LocationService {
         }
 
         List<RouteSegment> segments = routeSegmentRepository.findByRouteIdOrderBySegmentOrderAsc(trip.getRoute().getId());
+        double effectiveMaxDeviation = effectiveMaxDeviationMeters(request.getAccuracy());
         SegmentMatchResult match = matchOntoSegments(
                 lat, lon, request.getHeading(), request.getSpeed(),
-                segments, trip.getCurrentSegmentIndex(), trip.getRouteProgressMeters(), cfg.getMaxRouteDeviationMeters());
+                segments, trip.getCurrentSegmentIndex(), trip.getRouteProgressMeters(), effectiveMaxDeviation);
 
         TrackingStatus previousTrackingStatus = trip.getTrackingStatus();
         int updatedRows = tripRepository.atomicUpdateLocation(
@@ -165,6 +166,18 @@ public class LocationService {
         }
 
         return event;
+    }
+
+    /**
+     * Adjusts allowed route deviation by bounded GPS horizontal accuracy so normal browser/urban
+     * GPS uncertainty (~100-150 m) near a route corridor is not falsely flagged as OFF_ROUTE.
+     */
+    public double effectiveMaxDeviationMeters(Double accuracyMeters) {
+        double base = appProperties.getTracking().getMaxRouteDeviationMeters();
+        if (accuracyMeters == null || !Double.isFinite(accuracyMeters) || accuracyMeters <= 0.0) {
+            return base;
+        }
+        return base + Math.min(accuracyMeters, 150.0);
     }
 
     public SegmentMatchResult matchOntoSegments(

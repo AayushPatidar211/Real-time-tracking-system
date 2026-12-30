@@ -35,7 +35,7 @@ public class TripExpiryScheduler {
     private final AppProperties appProperties;
     private final TripEventPublisher eventPublisher;
 
-    @Scheduled(fixedDelayString = "30000")
+    @Scheduled(initialDelayString = "30000", fixedDelayString = "30000")
     @Transactional
     public void processExpirations() {
         Instant now = Instant.now();

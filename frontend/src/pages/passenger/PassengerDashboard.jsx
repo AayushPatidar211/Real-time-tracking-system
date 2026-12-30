@@ -1,6 +1,6 @@
 import { ArrowRight, Crosshair, MapPin, Navigation, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LocationAutocompleteInput } from '../../components/common/LocationAutocompleteInput';
 import { LocationPermissionCard } from '../../components/common/LocationPermissionCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -13,10 +13,14 @@ import { formatTimestamp } from '../../utils/formatters';
 
 export function PassengerDashboard() {
   const { user } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const { position, requestCurrentLocation } = useGeolocation();
 
   const savedSearch = (() => {
+    if (location.state?.pickup || location.state?.destination) {
+      return location.state;
+    }
     try {
       const raw = sessionStorage.getItem('rt_passenger_search');
       return raw ? JSON.parse(raw) : null;

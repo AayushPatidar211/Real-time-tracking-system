@@ -50,9 +50,9 @@ public class AppProperties {
         private double maxSpeedMps = 42.0;
         private double maxJumpMeters = 1500.0;
         private long maxClockSkewMs = 120_000L;
-        private double maxRouteDeviationMeters = 250.0;
-        private double pickupMatchRadiusMeters = 600.0;
-        private double destinationMatchRadiusMeters = 800.0;
+        private double maxRouteDeviationMeters = 500.0;
+        private double pickupMatchRadiusMeters = 2500.0;
+        private double destinationMatchRadiusMeters = 2500.0;
     }
 
     @Getter

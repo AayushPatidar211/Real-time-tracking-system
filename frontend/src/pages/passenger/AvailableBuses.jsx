@@ -106,6 +106,7 @@ export function AvailableBuses() {
           </button>
           <Link
             to="/passenger/dashboard"
+            state={{ pickup: searchParams.pickup, destination: searchParams.destination }}
             className="px-4 h-10 rounded-lg bg-[#EAF2FF] text-[#1677FF] text-xs font-semibold inline-flex items-center"
           >
             Change Locations
@@ -131,16 +132,17 @@ export function AvailableBuses() {
           <SkeletonCard lines={4} />
           <SkeletonCard lines={4} />
         </div>
-      ) : buses.length === 0 ? (
+      ) : !error && buses.length === 0 ? (
         <div className="bg-white border border-[#E2E8F0] rounded-xl p-10 text-center space-y-3">
           <RouteIcon className="w-10 h-10 text-[#94A3B8] mx-auto" />
           <h2 className="text-lg font-semibold text-[#0F172A]">No Approaching Buses Found</h2>
           <p className="text-sm text-[#64748B] max-w-md mx-auto">
             No active buses with live GPS tracking are currently approaching your pickup point along a matching route
-            to your destination. Results update automatically when a matching trip starts.
+            to your destination. Make sure a driver has started an active trip on this route, or adjust your locations.
           </p>
           <Link
             to="/passenger/dashboard"
+            state={{ pickup: searchParams.pickup, destination: searchParams.destination }}
             className="inline-flex items-center justify-center px-5 h-11 rounded-lg bg-[#1677FF] text-white text-sm font-semibold"
           >
             Modify Search

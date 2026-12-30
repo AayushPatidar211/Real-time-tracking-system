@@ -10,6 +10,7 @@ import com.transport.repository.*;
 import com.transport.util.GeometryUtils;
 import com.transport.websocket.TripEventPublisher;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Point;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class RouteMatchingService {
 
     private static final double PASSED_PICKUP_TOLERANCE_METERS = 120.0;
@@ -49,6 +51,15 @@ public class RouteMatchingService {
         double pickupRadius = appProperties.getTracking().getPickupMatchRadiusMeters();
         double destRadius = appProperties.getTracking().getDestinationMatchRadiusMeters();
 
+        log.info("[BUS_SEARCH] Passenger search started");
+        log.info("[BUS_SEARCH] Pickup coordinates: lat={}, lon={}, matchRadiusMeters={}", pickupLat, pickupLon, pickupRadius);
+        log.info("[BUS_SEARCH] Destination coordinates: lat={}, lon={}, matchRadiusMeters={}", destLat, destLon, destRadius);
+
+        List<Trip> activeTrips = tripRepository.findAllByStatusWithDetails(TripStatus.ACTIVE);
+        log.info("[BUS_SEARCH] Active trips/buses found: {}", activeTrips.size());
+        long withAssignedRoute = activeTrips.stream().filter(t -> t.getRoute() != null && t.getBus() != null).count();
+        log.info("[BUS_SEARCH] Buses with assigned routes: {}", withAssignedRoute);
+
         // Step 1: MySQL 8 spatial candidate filtering using R-tree SPATIAL INDEX (MBRIntersects) and ellipsoidal ST_Distance (meters)
         String pickupBboxWkt = GeometryUtils.buildBoundingBoxWkt(pickupLat, pickupLon, pickupRadius);
         String destBboxWkt = GeometryUtils.buildBoundingBoxWkt(destLat, destLon, destRadius);
@@ -59,6 +70,22 @@ public class RouteMatchingService {
                 .stream()
                 .map(UUID::fromString)
                 .toList();
+        log.info("[BUS_SEARCH] Buses passing spatial pickup & destination area query: {}", candidateIds.size());
+
+        // Log rejection reason for any active trip filtered out before detailed route matching
+        for (Trip activeTrip : activeTrips) {
+            if (!candidateIds.contains(activeTrip.getId())) {
+                String busId = activeTrip.getBus() != null ? activeTrip.getBus().getId().toString() : "unknown";
+                String routeId = activeTrip.getRoute() != null ? activeTrip.getRoute().getId().toString() : "none";
+                String reason = activeTrip.getTrackingStatus() == TrackingStatus.UNAVAILABLE
+                        ? "TRACKING_UNAVAILABLE (lastUpdatedAt=" + activeTrip.getLastUpdatedAt() + ")"
+                        : (activeTrip.getLatestLocation() == null
+                            ? "MISSING_GPS_LOCATION"
+                            : "OUTSIDE_SPATIAL_PICKUP_OR_DEST_RADIUS (pickupRadius=" + pickupRadius + "m, destRadius=" + destRadius + "m)");
+                log.info("[BUS_SEARCH] Rejected busId={} tripId={} routeId={} reason={}",
+                        busId, activeTrip.getId(), routeId, reason);
+            }
+        }
 
         List<AvailableBusResponse> matches = new ArrayList<>();
         for (UUID tripId : candidateIds) {
@@ -66,6 +93,9 @@ public class RouteMatchingService {
                     evaluateTripMatch(trip, pickupLat, pickupLon, destLat, destLon, pickupRadius, destRadius)
                             .ifPresent(matches::add));
         }
+
+        log.info("[BUS_SEARCH] Final eligible buses: {}", matches.size());
+        log.info("[BUS_SEARCH] API response count: {}", matches.size());
 
         // Sort approaching buses by reliable ETA first, then remaining distance
         matches.sort(Comparator
@@ -90,20 +120,29 @@ public class RouteMatchingService {
             double pickupRadiusMeters,
             double destRadiusMeters
     ) {
+        String busId = trip.getBus() != null ? trip.getBus().getId().toString() : "unknown";
+        String routeId = trip.getRoute() != null ? trip.getRoute().getId().toString() : "none";
+
         if (trip.getStatus() != TripStatus.ACTIVE
                 || trip.getTrackingStatus() == TrackingStatus.UNAVAILABLE
                 || trip.getLatestLocation() == null) {
+            log.info("[BUS_SEARCH] Rejected busId={} tripId={} routeId={} reason=INACTIVE_OR_UNAVAILABLE_GPS (status={}, trackingStatus={}, hasGps={})",
+                    busId, trip.getId(), routeId, trip.getStatus(), trip.getTrackingStatus(), trip.getLatestLocation() != null);
             return java.util.Optional.empty();
         }
 
         if (trip.getRouteDeviationStatus() == RouteDeviationStatus.OFF_ROUTE
                 || trip.getRouteDeviationStatus() == RouteDeviationStatus.REVERSING) {
+            log.info("[BUS_SEARCH] Rejected busId={} tripId={} routeId={} reason=ROUTE_DEVIATION_{}",
+                    busId, trip.getId(), routeId, trip.getRouteDeviationStatus());
             return java.util.Optional.empty();
         }
 
         Route route = trip.getRoute();
         List<RouteSegment> segments = routeSegmentRepository.findByRouteIdOrderBySegmentOrderAsc(route.getId());
         if (segments.isEmpty()) {
+            log.info("[BUS_SEARCH] Rejected busId={} tripId={} routeId={} reason=NO_ROUTE_SEGMENTS",
+                    busId, trip.getId(), routeId);
             return java.util.Optional.empty();
         }
         List<RouteStop> stops = routeStopRepository.findByRouteIdOrderByStopOrderAsc(route.getId());
@@ -118,14 +157,21 @@ public class RouteMatchingService {
         List<SegmentProjection> destProjections = findLocalMinimumProjections(destLat, destLon, segments, destRadiusMeters);
 
         if (pickupProjections.isEmpty() || destProjections.isEmpty()) {
+            log.info("[BUS_SEARCH] Rejected busId={} tripId={} routeId={} reason=NO_SEGMENT_PROJECTION (pickupHits={}, destHits={})",
+                    busId, trip.getId(), routeId, pickupProjections.size(), destProjections.size());
             return java.util.Optional.empty();
         }
 
         // Step 3: Validate route direction: busProgress <= pickupProgress < destinationProgress
         OrderedPairMatch bestPair = findEarliestValidOrderedPair(busProgress, pickupProjections, destProjections);
         if (bestPair == null) {
+            log.info("[BUS_SEARCH] Rejected busId={} tripId={} routeId={} reason=OPPOSITE_DIRECTION_OR_ALREADY_PASSED_PICKUP (busProgress={})",
+                    busId, trip.getId(), routeId, Math.round(busProgress));
             return java.util.Optional.empty();
         }
+        log.info("[BUS_SEARCH] Direction matching busId={} tripId={} routeId={} busProgress={}m pickupProgress={}m destProgress={}m",
+                busId, trip.getId(), routeId, Math.round(busProgress),
+                Math.round(bestPair.pickup().progressMeters()), Math.round(bestPair.destination().progressMeters()));
 
         // Step 4: Validate pickup & drop-off eligibility according to the route's PickupPolicy
         PickupEligibilityResult eligibility = evaluatePickupAndDropoffPolicy(
@@ -135,6 +181,8 @@ public class RouteMatchingService {
                 pickupRadiusMeters, destRadiusMeters);
 
         if (!eligibility.eligible()) {
+            log.info("[BUS_SEARCH] Rejected busId={} tripId={} routeId={} reason=PICKUP_POLICY_INELIGIBLE (policy={})",
+                    busId, trip.getId(), routeId, route.getPickupPolicy());
             return java.util.Optional.empty();
         }
 
@@ -245,49 +293,68 @@ public class RouteMatchingService {
         PickupPolicy policy = route.getPickupPolicy();
 
         // Check Fixed Stops first when policy allows FIXED_STOPS or BOTH
-        RouteStop bestPickupStop = null;
         double bestPickupStopDist = Double.MAX_VALUE;
         RouteStop bestDropoffStop = null;
 
         if (policy == PickupPolicy.FIXED_STOPS || policy == PickupPolicy.BOTH) {
+            String bestPickupName = null;
+            double bestPickupLat = 0.0;
+            double bestPickupLon = 0.0;
+            double bestPickupProgress = 0.0;
+
             for (RouteStop stop : stops) {
                 if (!stop.isPickupAllowed()) continue;
                 if (stop.getRouteProgressMeters() + PASSED_PICKUP_TOLERANCE_METERS < busProgress) continue;
                 double d = GeometryUtils.haversineMeters(pickupLat, pickupLon, stop.getLocation().getY(), stop.getLocation().getX());
                 if (d <= pickupRadiusMeters && d < bestPickupStopDist) {
                     bestPickupStopDist = d;
-                    bestPickupStop = stop;
+                    bestPickupName = stop.getStopName();
+                    bestPickupLat = stop.getLocation().getY();
+                    bestPickupLon = stop.getLocation().getX();
+                    bestPickupProgress = stop.getRouteProgressMeters();
                 }
             }
 
-            if (bestPickupStop != null) {
+            // Also treat the route's own starting terminal as a valid boarding stand before the bus departs past it
+            if (route.getStartLocation() != null && PASSED_PICKUP_TOLERANCE_METERS >= busProgress) {
+                double dStart = GeometryUtils.haversineMeters(
+                        pickupLat, pickupLon, route.getStartLocation().getY(), route.getStartLocation().getX());
+                if (dStart <= pickupRadiusMeters && dStart < bestPickupStopDist) {
+                    bestPickupStopDist = dStart;
+                    bestPickupName = route.getStartName();
+                    bestPickupLat = route.getStartLocation().getY();
+                    bestPickupLon = route.getStartLocation().getX();
+                    bestPickupProgress = 0.0;
+                }
+            }
+
+            if (bestPickupName != null) {
                 double bestDropDist = Double.MAX_VALUE;
                 for (RouteStop stop : stops) {
                     if (!stop.isDropoffAllowed()) continue;
-                    if (stop.getRouteProgressMeters() <= bestPickupStop.getRouteProgressMeters() + MIN_JOURNEY_SEPARATION_METERS) continue;
+                    if (stop.getRouteProgressMeters() <= bestPickupProgress + MIN_JOURNEY_SEPARATION_METERS) continue;
                     double d = GeometryUtils.haversineMeters(destLat, destLon, stop.getLocation().getY(), stop.getLocation().getX());
                     if (d <= destRadiusMeters && d < bestDropDist) {
                         bestDropDist = d;
                         bestDropoffStop = stop;
                     }
                 }
-                // Also allow route final destination if within destRadiusMeters
                 if (bestDropoffStop == null) {
                     double dEnd = GeometryUtils.haversineMeters(
                             destLat, destLon, route.getDestinationLocation().getY(), route.getDestinationLocation().getX());
-                    if (dEnd <= destRadiusMeters && route.getDistanceMeters() > bestPickupStop.getRouteProgressMeters() + MIN_JOURNEY_SEPARATION_METERS) {
+                    if (dEnd <= destRadiusMeters && route.getDistanceMeters() > bestPickupProgress + MIN_JOURNEY_SEPARATION_METERS) {
                         return new PickupEligibilityResult(
                                 true,
                                 "ELIGIBLE",
-                                bestPickupStop.getStopName(),
-                                bestPickupStop.getLocation().getY(),
-                                bestPickupStop.getLocation().getX(),
+                                bestPickupName,
+                                bestPickupLat,
+                                bestPickupLon,
                                 bestPickupStopDist,
-                                bestPickupStop.getRouteProgressMeters(),
+                                bestPickupProgress,
                                 route.getDistanceMeters(),
                                 bestPickupStopDist > 80
-                                        ? "Board at fixed stop \"" + bestPickupStop.getStopName() + "\" (~" + Math.round(bestPickupStopDist) + " m walk)."
-                                        : "Board at fixed stop \"" + bestPickupStop.getStopName() + "\".",
+                                        ? "Board at fixed stop \"" + bestPickupName + "\" (~" + Math.round(bestPickupStopDist) + " m walk)."
+                                        : "Board at fixed stop \"" + bestPickupName + "\".",
                                 false
                         );
                     }
@@ -295,15 +362,15 @@ public class RouteMatchingService {
                     return new PickupEligibilityResult(
                             true,
                             "ELIGIBLE",
-                            bestPickupStop.getStopName(),
-                            bestPickupStop.getLocation().getY(),
-                            bestPickupStop.getLocation().getX(),
+                            bestPickupName,
+                            bestPickupLat,
+                            bestPickupLon,
                             bestPickupStopDist,
-                            bestPickupStop.getRouteProgressMeters(),
+                            bestPickupProgress,
                             bestDropoffStop.getRouteProgressMeters(),
                             bestPickupStopDist > 80
-                                    ? "Board at \"" + bestPickupStop.getStopName() + "\" (~" + Math.round(bestPickupStopDist) + " m walk) to \"" + bestDropoffStop.getStopName() + "\"."
-                                    : "Board at \"" + bestPickupStop.getStopName() + "\" to \"" + bestDropoffStop.getStopName() + "\".",
+                                    ? "Board at \"" + bestPickupName + "\" (~" + Math.round(bestPickupStopDist) + " m walk) to \"" + bestDropoffStop.getStopName() + "\"."
+                                    : "Board at \"" + bestPickupName + "\" to \"" + bestDropoffStop.getStopName() + "\".",
                             false
                     );
                 }
@@ -370,9 +437,14 @@ public class RouteMatchingService {
             );
         }
 
-        // If near the route without an explicit approved point, never guarantee unsafe highway boarding:
-        // only allow with explicit CONFIRMATION_REQUIRED if very close (< 250m) to route corridor
-        if (pickupProj.distanceMeters() <= 250.0) {
+        // For FLEXIBLE_PICKUP or BOTH, allow intermediate town / roadside corridor boarding within pickupRadiusMeters
+        // with explicit driver confirmation required
+        if (pickupProj.distanceMeters() <= pickupRadiusMeters) {
+            boolean farFromCorridor = pickupProj.distanceMeters() > 250.0;
+            String guidance = farFromCorridor
+                    ? "Intermediate town / roadside boarding (~" + Math.round(pickupProj.distanceMeters())
+                    + " m from highway corridor). Walk to the travel-direction side and send a pickup request for driver confirmation."
+                    : "Roadside safety data is limited here (e.g., divided highway or no designated bay). Driver confirmation is required.";
             return new PickupEligibilityResult(
                     true,
                     "CONFIRMATION_REQUIRED",
@@ -382,7 +454,7 @@ public class RouteMatchingService {
                     pickupProj.distanceMeters(),
                     pickupProj.progressMeters(),
                     destProj.progressMeters(),
-                    "Roadside safety data is limited here (e.g., divided highway or no designated bay). Driver confirmation is required.",
+                    guidance,
                     true
             );
         }

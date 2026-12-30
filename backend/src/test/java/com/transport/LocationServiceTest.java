@@ -117,4 +117,24 @@ class LocationServiceTest {
         assertThat(jump.isAccepted()).isFalse();
         assertThat(jump.getRejectionReason()).isEqualTo("UNREALISTIC_GPS_JUMP");
     }
+
+    @Test
+    void shouldTreatNearbyCorridorGpsWithUrbanAccuracyAsSlightDeviationNotOffRoute() {
+        when(tripRepository.atomicUpdateLocation(anyString(), anyDouble(), anyDouble(), any(), any(), any(), any(),
+                anyLong(), anyString(), anyString(), anyDouble(), anyInt(), anyString())).thenReturn(1);
+
+        // ~313 m east of 75.8500 with 148 m accuracy -> SLIGHT_DEVIATION (not OFF_ROUTE)
+        TripLocationEvent slight = locationService.processGpsUpdate(driverId, tripId, GpsLocationUpdateRequest.builder()
+                .lat(22.7204).lon(75.8530).accuracy(148.0).speed(8.0).heading(0.0)
+                .sequenceNumber(6L).trackingSessionId("sess-1").clientTimestamp(Instant.now()).build());
+        assertThat(slight.isAccepted()).isTrue();
+        assertThat(slight.getRouteDeviationStatus()).isEqualTo(RouteDeviationStatus.SLIGHT_DEVIATION);
+
+        // ~900 m east of 75.8500 -> OFF_ROUTE
+        TripLocationEvent offRoute = locationService.processGpsUpdate(driverId, tripId, GpsLocationUpdateRequest.builder()
+                .lat(22.7204).lon(75.8590).accuracy(20.0).speed(8.0).heading(0.0)
+                .sequenceNumber(7L).trackingSessionId("sess-1").clientTimestamp(Instant.now()).build());
+        assertThat(offRoute.isAccepted()).isTrue();
+        assertThat(offRoute.getRouteDeviationStatus()).isEqualTo(RouteDeviationStatus.OFF_ROUTE);
+    }
 }

@@ -71,10 +71,7 @@ export function LandingPage() {
       {/* Hero */}
       <section className="bg-[#F5F7FA] border-b border-[#E2E8F0]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#EAF2FF] text-[#1677FF] text-xs font-semibold">
-            <MapPin className="w-3.5 h-3.5" />
-            Real-Time Public Transport Tracking System
-          </div>
+
 
           <h1 className="text-3xl sm:text-5xl font-semibold text-[#0F172A] tracking-tight max-w-3xl mx-auto leading-tight">
             Track Local &amp; Intercity Public Buses Live Along Your Exact Route
@@ -144,7 +141,7 @@ export function LandingPage() {
       <footer className="border-t border-[#E2E8F0] bg-[#F5F7FA]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748B]">
           <span>Real-Time Public Transport Tracking System</span>
-          <span>Powered by Spring Boot, MySQL 8 Spatial, Leaflet &amp; Geoapify</span>
+          <span>© 2026 transittrack</span>
         </div>
       </footer>
     </div>

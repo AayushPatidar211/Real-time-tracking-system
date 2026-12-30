@@ -47,7 +47,7 @@ public class TrackingMonitor {
         }
     }
 
-    @Scheduled(fixedDelayString = "10000")
+    @Scheduled(initialDelayString = "10000", fixedDelayString = "10000")
     @Transactional
     public void monitorTrackingFreshness() {
         List<Trip> activeTrips = tripRepository.findAllByStatusWithDetails(TripStatus.ACTIVE);

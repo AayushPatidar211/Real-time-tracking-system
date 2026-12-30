@@ -40,6 +40,9 @@ export function LocationAutocompleteInput({
     const text = e.target.value;
     setQuery(text);
     setError(null);
+    if (value && text !== value.name) {
+      onSelect(null);
+    }
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (text.trim().length < 2) {
