@@ -1,12 +1,9 @@
 package com.transport.entity;
 
-import com.transport.config.MySqlSrid4326GeometryJdbcType;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.JdbcType;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import org.locationtech.jts.geom.LineString;
 
 import java.util.UUID;
 
@@ -31,9 +28,17 @@ public class RouteSegment {
     @Column(name = "segment_order", nullable = false)
     private Integer segmentOrder;
 
-    @JdbcType(MySqlSrid4326GeometryJdbcType.class)
-    @Column(name = "segment_geometry", nullable = false, columnDefinition = "LINESTRING SRID 4326")
-    private LineString segmentGeometry;
+    @Column(name = "start_lat", nullable = false)
+    private Double startLat;
+
+    @Column(name = "start_lon", nullable = false)
+    private Double startLon;
+
+    @Column(name = "end_lat", nullable = false)
+    private Double endLat;
+
+    @Column(name = "end_lon", nullable = false)
+    private Double endLon;
 
     @Column(name = "distance_meters", nullable = false)
     private Double distanceMeters;

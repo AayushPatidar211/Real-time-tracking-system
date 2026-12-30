@@ -16,8 +16,6 @@ import com.transport.websocket.TripEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.locationtech.jts.geom.Coordinate;
-import org.locationtech.jts.geom.LineString;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -83,8 +81,10 @@ class PickupAndTrackingUnitTest {
                 .routeName("Loop Corridor")
                 .startName("Start")
                 .destinationName("End")
-                .startLocation(GeometryUtils.createPoint(22.70, 75.95))
-                .destinationLocation(GeometryUtils.createPoint(22.90, 75.95))
+                .startLat(22.70)
+                .startLon(75.95)
+                .destLat(22.90)
+                .destLon(75.95)
                 .distanceMeters(39500.0)
                 .pickupPolicy(PickupPolicy.BOTH)
                 .build();
@@ -99,9 +99,9 @@ class PickupAndTrackingUnitTest {
                 seg(route, 6, 22.83, 75.97, 22.80, 75.95, 24500, 28500),
                 seg(route, 7, 22.80, 75.95, 22.90, 75.95, 28500, 39500)
         );
-        LineString snapshot = GeometryUtils.createLineStringFromLonLat(List.of(
+        String snapshot = GeometryUtils.serializeLines(List.of(List.of(
                 List.of(75.95, 22.70), List.of(75.95, 22.90)
-        ));
+        )));
         Trip trip = Trip.builder()
                 .id(UUID.randomUUID())
                 .bus(Bus.builder().id(UUID.randomUUID()).busName("Loop Bus").registrationNumber("MP09LP0001").build())
@@ -111,7 +111,8 @@ class PickupAndTrackingUnitTest {
                 .status(TripStatus.ACTIVE)
                 .trackingStatus(TrackingStatus.LIVE)
                 .routeDeviationStatus(RouteDeviationStatus.ON_ROUTE)
-                .latestLocation(GeometryUtils.createPoint(22.855, 75.99))
+                .latestLat(22.855)
+                .latestLon(75.99)
                 .routeProgressMeters(20000.0)
                 .startedAt(Instant.now())
                 .build();
@@ -192,15 +193,14 @@ class PickupAndTrackingUnitTest {
     }
 
     private RouteSegment seg(Route r, int order, double lat1, double lon1, double lat2, double lon2, double startM, double endM) {
-        LineString ls = GeometryUtils.factory().createLineString(new Coordinate[]{
-                new Coordinate(lon1, lat1), new Coordinate(lon2, lat2)
-        });
-        ls.setSRID(4326);
         return RouteSegment.builder()
                 .id(UUID.randomUUID())
                 .route(r)
                 .segmentOrder(order)
-                .segmentGeometry(ls)
+                .startLat(lat1)
+                .startLon(lon1)
+                .endLat(lat2)
+                .endLon(lon2)
                 .distanceMeters(endM - startM)
                 .cumulativeStartDistance(startM)
                 .cumulativeEndDistance(endM)

@@ -82,9 +82,11 @@ public class TrackingService {
                 .passenger(passenger)
                 .trip(trip)
                 .bus(trip.getBus())
-                .pickupLocation(GeometryUtils.createPoint(request.getPickup().getLat(), request.getPickup().getLon()))
+                .pickupLat(request.getPickup().getLat())
+                .pickupLon(request.getPickup().getLon())
                 .pickupName(pickupName)
-                .destinationLocation(GeometryUtils.createPoint(request.getDestination().getLat(), request.getDestination().getLon()))
+                .destLat(request.getDestination().getLat())
+                .destLon(request.getDestination().getLon())
                 .destinationName(destName)
                 .trackingStartedAt(Instant.now())
                 .status(PassengerTrackingStatus.TRACKING)
@@ -158,8 +160,8 @@ public class TrackingService {
             resolvedPickupLat = pickupLat;
             resolvedPickupLon = pickupLon;
         } else {
-            resolvedPickupLat = route.getStartLocation().getY();
-            resolvedPickupLon = route.getStartLocation().getX();
+            resolvedPickupLat = route.getStartLat();
+            resolvedPickupLon = route.getStartLon();
         }
 
         double resolvedDestLat;
@@ -169,8 +171,8 @@ public class TrackingService {
             resolvedDestLat = destLat;
             resolvedDestLon = destLon;
         } else {
-            resolvedDestLat = route.getDestinationLocation().getY();
-            resolvedDestLon = route.getDestinationLocation().getX();
+            resolvedDestLat = route.getDestLat();
+            resolvedDestLon = route.getDestLon();
         }
 
         return buildPublicSnapshotResponse(
@@ -255,11 +257,11 @@ public class TrackingService {
         return buildTrackingResponse(
                 record.getId(),
                 trip,
-                record.getPickupLocation().getY(),
-                record.getPickupLocation().getX(),
+                record.getPickupLat(),
+                record.getPickupLon(),
                 record.getPickupName(),
-                record.getDestinationLocation().getY(),
-                record.getDestinationLocation().getX(),
+                record.getDestLat(),
+                record.getDestLon(),
                 record.getDestinationName(),
                 record.getStatus(),
                 record.getTrackingStartedAt(),
@@ -301,8 +303,8 @@ public class TrackingService {
                 .map(s -> RouteStopDto.builder()
                         .id(s.getId())
                         .stopName(s.getStopName())
-                        .lat(s.getLocation().getY())
-                        .lon(s.getLocation().getX())
+                        .lat(s.getLat())
+                        .lon(s.getLon())
                         .stopOrder(s.getStopOrder())
                         .routeProgressMeters(s.getRouteProgressMeters())
                         .pickupAllowed(s.isPickupAllowed())
@@ -315,8 +317,8 @@ public class TrackingService {
                 .map(p -> ApprovedPickupPointDto.builder()
                         .id(p.getId())
                         .locationName(p.getLocationName())
-                        .lat(p.getLocation().getY())
-                        .lon(p.getLocation().getX())
+                        .lat(p.getLat())
+                        .lon(p.getLon())
                         .routeProgressMeters(p.getRouteProgressMeters())
                         .pickupAllowed(p.isPickupAllowed())
                         .dropoffAllowed(p.isDropoffAllowed())
@@ -347,8 +349,8 @@ public class TrackingService {
                 .passengerDestinationName(passengerDestinationName)
                 .passengerDestinationLat(destLat)
                 .passengerDestinationLon(destLon)
-                .busLat(trip.getLatestLocation() != null ? trip.getLatestLocation().getY() : null)
-                .busLon(trip.getLatestLocation() != null ? trip.getLatestLocation().getX() : null)
+                .busLat(trip.getLatestLat())
+                .busLon(trip.getLatestLon())
                 .busSpeed(trip.getLatestSpeed())
                 .busHeading(trip.getLatestHeading())
                 .busAccuracy(trip.getLatestAccuracy())
@@ -361,7 +363,7 @@ public class TrackingService {
                 .eta(eta)
                 .pickupGuidance(explicitGuidance)
                 .eligibleToTrack(eligibleToTrack)
-                .routeCoordinates(GeometryUtils.extractOrderedLineCoordinates(trip.getConfirmedRouteSnapshot()))
+                .routeCoordinates(GeometryUtils.deserializeLines(trip.getConfirmedRouteSnapshot()))
                 .stops(stopDtos)
                 .approvedPickupPoints(pickupDtos)
                 .build();
@@ -430,9 +432,8 @@ public class TrackingService {
         double bestProgress = 0.0;
         for (int i = startIndex; i < segments.size(); i++) {
             RouteSegment seg = segments.get(i);
-            var coords = seg.getSegmentGeometry().getCoordinates();
             double[] proj = GeometryUtils.projectPointOntoSegment(
-                    lat, lon, coords[0].y, coords[0].x, coords[1].y, coords[1].x);
+                    lat, lon, seg.getStartLat(), seg.getStartLon(), seg.getEndLat(), seg.getEndLon());
             if (proj[1] < bestDist) {
                 bestDist = proj[1];
                 bestProgress = seg.getCumulativeStartDistance() + proj[0] * seg.getDistanceMeters();

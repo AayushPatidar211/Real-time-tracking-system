@@ -1,15 +1,11 @@
--- MySQL 8 Spatial R-Tree Indexes (on NOT NULL SRID 4326 geometry columns)
-CREATE SPATIAL INDEX idx_routes_geometry_spatial ON routes (route_geometry);
-CREATE SPATIAL INDEX idx_routes_start_spatial ON routes (start_location);
-CREATE SPATIAL INDEX idx_routes_dest_spatial ON routes (destination_location);
-CREATE SPATIAL INDEX idx_route_stops_location_spatial ON route_stops (location);
-CREATE SPATIAL INDEX idx_route_segments_geometry_spatial ON route_segments (segment_geometry);
-CREATE SPATIAL INDEX idx_approved_pickup_points_spatial ON approved_pickup_points (location);
-CREATE SPATIAL INDEX idx_approved_pickup_zones_spatial ON approved_pickup_zones (zone_geometry);
-CREATE SPATIAL INDEX idx_trips_route_snapshot_spatial ON trips (confirmed_route_snapshot);
-CREATE SPATIAL INDEX idx_location_history_location_spatial ON location_history (location);
+-- Standard B-Tree Coordinate & Relational Indexes (TiDB Cloud & MySQL 8 compatible)
+CREATE INDEX idx_routes_start_lat_lon ON routes (start_lat, start_lon);
+CREATE INDEX idx_routes_dest_lat_lon ON routes (dest_lat, dest_lon);
+CREATE INDEX idx_route_stops_lat_lon ON route_stops (lat, lon);
+CREATE INDEX idx_approved_pickup_points_lat_lon ON approved_pickup_points (lat, lon);
+CREATE INDEX idx_approved_pickup_zones_center ON approved_pickup_zones (center_lat, center_lon);
+CREATE INDEX idx_trips_status_location ON trips (status, latest_lat, latest_lon);
 
--- Relational B-Tree Indexes
 CREATE INDEX idx_route_stops_route_order ON route_stops (route_id, stop_order);
 CREATE INDEX idx_route_segments_route_order ON route_segments (route_id, segment_order);
 

@@ -41,63 +41,11 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     @Query("SELECT t FROM Trip t JOIN FETCH t.bus JOIN FETCH t.route WHERE t.status = :status")
     List<Trip> findAllByStatusWithDetails(@Param("status") TripStatus status);
 
-    @Query(value = """
-            SELECT t.id
-            FROM trips t
-            WHERE t.status = 'ACTIVE'
-              AND t.tracking_status IN ('LIVE', 'DELAYED')
-              AND MBRIntersects(
-                  ST_GeomFromText(:pickupBboxWkt, 4326, 'axis-order=long-lat'),
-                  t.confirmed_route_snapshot
-              )
-              AND MBRIntersects(
-                  ST_GeomFromText(:destBboxWkt, 4326, 'axis-order=long-lat'),
-                  t.confirmed_route_snapshot
-              )
-              AND ST_Distance(
-                  t.confirmed_route_snapshot,
-                  ST_GeomFromText(CONCAT('POINT(', :pickupLon, ' ', :pickupLat, ')'), 4326, 'axis-order=long-lat')
-              ) <= :pickupRadiusMeters
-              AND ST_Distance(
-                  t.confirmed_route_snapshot,
-                  ST_GeomFromText(CONCAT('POINT(', :destLon, ' ', :destLat, ')'), 4326, 'axis-order=long-lat')
-              ) <= :destRadiusMeters
-            """, nativeQuery = true)
-    List<String> findCandidateActiveTripIds(
-            @Param("pickupBboxWkt") String pickupBboxWkt,
-            @Param("destBboxWkt") String destBboxWkt,
-            @Param("pickupLat") double pickupLat,
-            @Param("pickupLon") double pickupLon,
-            @Param("pickupRadiusMeters") double pickupRadiusMeters,
-            @Param("destLat") double destLat,
-            @Param("destLon") double destLon,
-            @Param("destRadiusMeters") double destRadiusMeters
-    );
-
-    @Query(value = """
-            SELECT t.id
-            FROM trips t
-            WHERE t.status = 'ACTIVE'
-              AND MBRIntersects(
-                  ST_GeomFromText(:bboxWkt, 4326, 'axis-order=long-lat'),
-                  t.confirmed_route_snapshot
-              )
-              AND ST_Distance(
-                  t.confirmed_route_snapshot,
-                  ST_GeomFromText(CONCAT('POINT(', :lon, ' ', :lat, ')'), 4326, 'axis-order=long-lat')
-              ) <= :radiusMeters
-            """, nativeQuery = true)
-    List<String> findActiveTripIdsNearPoint(
-            @Param("bboxWkt") String bboxWkt,
-            @Param("lat") double lat,
-            @Param("lon") double lon,
-            @Param("radiusMeters") double radiusMeters
-    );
-
     @Modifying
     @Query(value = """
             UPDATE trips
-            SET latest_location = ST_GeomFromText(CONCAT('POINT(', :lon, ' ', :lat, ')'), 4326, 'axis-order=long-lat'),
+            SET latest_lat = :lat,
+                latest_lon = :lon,
                 latest_speed = :speed,
                 latest_heading = :heading,
                 latest_accuracy = :accuracy,

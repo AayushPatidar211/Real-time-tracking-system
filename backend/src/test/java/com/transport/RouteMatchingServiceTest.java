@@ -13,8 +13,6 @@ import com.transport.websocket.TripEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.locationtech.jts.geom.Coordinate;
-import org.locationtech.jts.geom.LineString;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -149,7 +147,8 @@ class RouteMatchingServiceTest {
                 .id(UUID.randomUUID())
                 .route(route)
                 .locationName("Sanwer Road Bay")
-                .location(GeometryUtils.createPoint(22.80, 75.95))
+                .lat(22.80)
+                .lon(75.95)
                 .routeProgressMeters(13000.0)
                 .pickupAllowed(true)
                 .dropoffAllowed(false)
@@ -306,12 +305,14 @@ class RouteMatchingServiceTest {
                 .driver(User.builder().id(UUID.randomUUID()).fullName("Driver").role(UserRole.DRIVER).build())
                 .routeName("Indore - Ujjain")
                 .startName("Indore")
-                .startLocation(GeometryUtils.createPoint(22.70, 75.95))
+                .startLat(22.70)
+                .startLon(75.95)
                 .destinationName("Ujjain")
-                .destinationLocation(GeometryUtils.createPoint(23.00, 75.95))
-                .routeGeometry(GeometryUtils.createLineStringFromLonLat(List.of(
+                .destLat(23.00)
+                .destLon(75.95)
+                .routeGeometry(GeometryUtils.serializeLines(List.of(List.of(
                         List.of(75.95, 22.70), List.of(75.95, 23.00)
-                )))
+                ))))
                 .distanceMeters(35000.0)
                 .estimatedDurationSeconds(3600)
                 .pickupPolicy(policy)
@@ -329,15 +330,14 @@ class RouteMatchingServiceTest {
     }
 
     private RouteSegment seg(Route r, int order, double lat1, double lon1, double lat2, double lon2, double startM, double endM) {
-        LineString ls = GeometryUtils.factory().createLineString(new Coordinate[]{
-                new Coordinate(lon1, lat1), new Coordinate(lon2, lat2)
-        });
-        ls.setSRID(4326);
         return RouteSegment.builder()
                 .id(UUID.randomUUID())
                 .route(r)
                 .segmentOrder(order)
-                .segmentGeometry(ls)
+                .startLat(lat1)
+                .startLon(lon1)
+                .endLat(lat2)
+                .endLon(lon2)
                 .distanceMeters(endM - startM)
                 .cumulativeStartDistance(startM)
                 .cumulativeEndDistance(endM)
@@ -350,7 +350,8 @@ class RouteMatchingServiceTest {
                 .id(UUID.randomUUID())
                 .route(r)
                 .stopName(name)
-                .location(GeometryUtils.createPoint(lat, lon))
+                .lat(lat)
+                .lon(lon)
                 .stopOrder(order)
                 .routeProgressMeters(prog)
                 .pickupAllowed(pickup)
@@ -371,7 +372,8 @@ class RouteMatchingServiceTest {
                 .trackingStatus(TrackingStatus.LIVE)
                 .startedAt(Instant.now())
                 .lastUpdatedAt(Instant.now())
-                .latestLocation(GeometryUtils.createPoint(lat, lon))
+                .latestLat(lat)
+                .latestLon(lon)
                 .latestSpeed(11.0)
                 .routeProgressMeters(progress)
                 .routeDeviationStatus(dev)

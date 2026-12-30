@@ -1,14 +1,10 @@
 package com.transport.entity;
 
-import com.transport.config.MySqlSrid4326GeometryJdbcType;
 import com.transport.enums.PickupPolicy;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.JdbcType;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import org.locationtech.jts.geom.Geometry;
-import org.locationtech.jts.geom.Point;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -39,20 +35,23 @@ public class Route {
     @Column(name = "start_name", nullable = false, length = 255)
     private String startName;
 
-    @JdbcType(MySqlSrid4326GeometryJdbcType.class)
-    @Column(name = "start_location", nullable = false, columnDefinition = "POINT SRID 4326")
-    private Point startLocation;
+    @Column(name = "start_lat", nullable = false)
+    private Double startLat;
+
+    @Column(name = "start_lon", nullable = false)
+    private Double startLon;
 
     @Column(name = "destination_name", nullable = false, length = 255)
     private String destinationName;
 
-    @JdbcType(MySqlSrid4326GeometryJdbcType.class)
-    @Column(name = "destination_location", nullable = false, columnDefinition = "POINT SRID 4326")
-    private Point destinationLocation;
+    @Column(name = "dest_lat", nullable = false)
+    private Double destLat;
 
-    @JdbcType(MySqlSrid4326GeometryJdbcType.class)
-    @Column(name = "route_geometry", nullable = false, columnDefinition = "GEOMETRY SRID 4326")
-    private Geometry routeGeometry;
+    @Column(name = "dest_lon", nullable = false)
+    private Double destLon;
+
+    @Column(name = "route_geometry", nullable = false, columnDefinition = "LONGTEXT")
+    private String routeGeometry;
 
     @Column(name = "distance_meters", nullable = false)
     private Double distanceMeters;

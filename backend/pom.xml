@@ -15,7 +15,7 @@
     <artifactId>real-time-public-transport</artifactId>
     <version>1.0.0</version>
     <name>Real-Time Public Transport Tracking System</name>
-    <description>Real-Time Public Transport Tracking System backend using Spring Boot, MySQL 8, Spatial Indexes, and STOMP</description>
+    <description>Real-Time Public Transport Tracking System backend using Spring Boot, MySQL 8 / TiDB Cloud, and STOMP</description>
 
     <properties>
         <java.version>21</java.version>
@@ -56,14 +56,10 @@
             <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
 
-        <!-- Data JPA, Hibernate Spatial, Flyway & MySQL 8 -->
+        <!-- Data JPA, Flyway & MySQL / TiDB Cloud -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.hibernate.orm</groupId>
-            <artifactId>hibernate-spatial</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

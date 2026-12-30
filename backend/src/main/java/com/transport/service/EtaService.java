@@ -44,7 +44,7 @@ public class EtaService {
             return unavailable("Bus trip is no longer active", remainingToPickup, remainingToDest);
         }
 
-        if (trip.getTrackingStatus() == TrackingStatus.UNAVAILABLE || trip.getLatestLocation() == null) {
+        if (trip.getTrackingStatus() == TrackingStatus.UNAVAILABLE || !trip.hasLatestLocation()) {
             return unavailable("Live GPS tracking is currently unavailable", remainingToPickup, remainingToDest);
         }
 
@@ -198,8 +198,8 @@ public class EtaService {
         LocationHistory newest = recent.get(0);
         LocationHistory older = recent.get(Math.min(2, recent.size() - 1));
         double movedMeters = GeometryUtils.haversineMeters(
-                newest.getLocation().getY(), newest.getLocation().getX(),
-                older.getLocation().getY(), older.getLocation().getX());
+                newest.getLat(), newest.getLon(),
+                older.getLat(), older.getLon());
         if (movedMeters > 15.0) {
             return false;
         }

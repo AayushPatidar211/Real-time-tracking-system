@@ -16,8 +16,6 @@ import com.transport.util.GeometryUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.locationtech.jts.geom.Coordinate;
-import org.locationtech.jts.geom.LineString;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -134,7 +132,8 @@ class EtaServiceTest {
                 .status(TripStatus.ACTIVE)
                 .trackingStatus(ts)
                 .routeDeviationStatus(dev)
-                .latestLocation(GeometryUtils.createPoint(22.75, 75.85))
+                .latestLat(22.75)
+                .latestLon(75.85)
                 .latestSpeed(speed)
                 .latestAccuracy(accuracy)
                 .lastUpdatedAt(Instant.now())
@@ -144,22 +143,22 @@ class EtaServiceTest {
     private LocationHistory historySample(double lat, double lon, double speed) {
         return LocationHistory.builder()
                 .id(UUID.randomUUID())
-                .location(GeometryUtils.createPoint(lat, lon))
+                .lat(lat)
+                .lon(lon)
                 .speed(speed)
                 .recordedAt(Instant.now())
                 .build();
     }
 
     private RouteSegment seg(Route r, int order, double startM, double endM, double durSec) {
-        LineString ls = GeometryUtils.factory().createLineString(new Coordinate[]{
-                new Coordinate(75.85, 22.70), new Coordinate(75.85, 22.75)
-        });
-        ls.setSRID(4326);
         return RouteSegment.builder()
                 .id(UUID.randomUUID())
                 .route(r)
                 .segmentOrder(order)
-                .segmentGeometry(ls)
+                .startLat(22.70)
+                .startLon(75.85)
+                .endLat(22.75)
+                .endLon(75.85)
                 .distanceMeters(endM - startM)
                 .cumulativeStartDistance(startM)
                 .cumulativeEndDistance(endM)

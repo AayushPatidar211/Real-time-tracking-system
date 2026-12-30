@@ -11,13 +11,10 @@ import com.transport.repository.LocationHistoryRepository;
 import com.transport.repository.RouteSegmentRepository;
 import com.transport.repository.TripRepository;
 import com.transport.service.LocationService;
-import com.transport.util.GeometryUtils;
 import com.transport.websocket.TripEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.locationtech.jts.geom.Coordinate;
-import org.locationtech.jts.geom.LineString;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -57,7 +54,8 @@ class LocationServiceTest {
                 .route(route)
                 .status(TripStatus.ACTIVE)
                 .trackingStatus(TrackingStatus.LIVE)
-                .latestLocation(GeometryUtils.createPoint(22.72, 75.85))
+                .latestLat(22.72)
+                .latestLon(75.85)
                 .lastUpdatedAt(Instant.now().minusSeconds(4))
                 .lastSequenceNumber(5L)
                 .trackingSessionId("sess-1")
@@ -65,14 +63,13 @@ class LocationServiceTest {
                 .routeProgressMeters(100.0)
                 .build();
 
-        LineString ls = GeometryUtils.factory().createLineString(new Coordinate[]{
-                new Coordinate(75.85, 22.70), new Coordinate(75.85, 22.80)
-        });
-        ls.setSRID(4326);
         RouteSegment seg = RouteSegment.builder()
                 .route(route)
                 .segmentOrder(0)
-                .segmentGeometry(ls)
+                .startLat(22.70)
+                .startLon(75.85)
+                .endLat(22.80)
+                .endLon(75.85)
                 .distanceMeters(11000.0)
                 .cumulativeStartDistance(0.0)
                 .cumulativeEndDistance(11000.0)
@@ -161,7 +158,8 @@ class LocationServiceTest {
                 anyLong(), anyString(), anyString(), anyDouble(), anyInt(), anyString())).thenReturn(1);
         when(locationHistoryRepository.findTop10ByTripIdOrderByRecordedAtDesc(tripId)).thenReturn(List.of(
                 LocationHistory.builder()
-                        .location(GeometryUtils.createPoint(22.74, 75.85))
+                        .lat(22.74)
+                        .lon(75.85)
                         .heading(0.0)
                         .speed(10.0)
                         .build()

@@ -20,7 +20,6 @@ import com.transport.util.GeometryUtils;
 import com.transport.websocket.TripEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.locationtech.jts.geom.Coordinate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -86,9 +85,9 @@ public class LocationService {
 
         // Sudden GPS jump / unrealistic speed detection
         double dtSeconds = -1.0;
-        if (trip.getLatestLocation() != null && trip.getLastUpdatedAt() != null) {
-            double prevLat = trip.getLatestLocation().getY();
-            double prevLon = trip.getLatestLocation().getX();
+        if (trip.hasLatestLocation() && trip.getLastUpdatedAt() != null) {
+            double prevLat = trip.getLatestLat();
+            double prevLon = trip.getLatestLon();
             double distMeters = GeometryUtils.haversineMeters(prevLat, prevLon, lat, lon);
             dtSeconds = Math.max(0.5, Duration.between(trip.getLastUpdatedAt(), now).toMillis() / 1000.0);
             double impliedSpeed = distMeters / dtSeconds;
@@ -131,7 +130,8 @@ public class LocationService {
 
         locationHistoryRepository.save(LocationHistory.builder()
                 .trip(trip)
-                .location(GeometryUtils.createPoint(lat, lon))
+                .lat(lat)
+                .lon(lon)
                 .accuracy(request.getAccuracy())
                 .speed(request.getSpeed())
                 .heading(request.getHeading())
@@ -226,9 +226,8 @@ public class LocationService {
 
         for (int i = 0; i < segments.size(); i++) {
             RouteSegment seg = segments.get(i);
-            Coordinate[] coords = seg.getSegmentGeometry().getCoordinates();
             double[] proj = GeometryUtils.projectPointOntoSegment(
-                    lat, lon, coords[0].y, coords[0].x, coords[1].y, coords[1].x);
+                    lat, lon, seg.getStartLat(), seg.getStartLon(), seg.getEndLat(), seg.getEndLon());
             double perpDist = proj[1];
             double segBearing = proj[3];
             double candidateProgress = seg.getCumulativeStartDistance() + proj[0] * seg.getDistanceMeters();
@@ -311,7 +310,7 @@ public class LocationService {
         }
         // Require previous ping heading to also align with reversing rather than a single jittery outlier
         double prevDiff = GeometryUtils.angularDifferenceDegrees(heading, prev.getHeading());
-        double moved = GeometryUtils.haversineMeters(prev.getLocation().getY(), prev.getLocation().getX(), currentLat, currentLon);
+        double moved = GeometryUtils.haversineMeters(prev.getLat(), prev.getLon(), currentLat, currentLon);
         return prevDiff < 45.0 && moved > 20.0;
     }
 

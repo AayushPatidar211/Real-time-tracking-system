@@ -1,24 +1,21 @@
 package com.transport.util;
 
-import org.locationtech.jts.geom.*;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Geospatial helper utilities for WGS84 (SRID 4326) JTS geometries and meter-accurate Haversine/projection math.
+ * Pure-Java geospatial and polyline utilities using WGS84 lat/lon coordinates and meter-accurate Haversine/projection math.
  */
 public final class GeometryUtils {
 
-    public static final int SRID_WGS84 = 4326;
     private static final double EARTH_RADIUS_METERS = 6371000.0;
-    private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory(new PrecisionModel(), SRID_WGS84);
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
+    private static final TypeReference<List<List<List<Double>>>> LINES_TYPE = new TypeReference<>() {};
 
     private GeometryUtils() {}
-
-    public static GeometryFactory factory() {
-        return GEOMETRY_FACTORY;
-    }
 
     public static boolean isValidCoordinate(double lat, double lon) {
         return !Double.isNaN(lat) && !Double.isNaN(lon)
@@ -28,106 +25,94 @@ public final class GeometryUtils {
                 && !(Math.abs(lat) < 1e-9 && Math.abs(lon) < 1e-9);
     }
 
-    public static Point createPoint(double lat, double lon) {
-        if (!isValidCoordinate(lat, lon)) {
-            throw new IllegalArgumentException("Invalid GPS coordinates: lat=" + lat + ", lon=" + lon);
-        }
-        Point point = GEOMETRY_FACTORY.createPoint(new Coordinate(lon, lat));
-        point.setSRID(SRID_WGS84);
-        return point;
-    }
-
-    public static LineString createLineStringFromLonLat(List<List<Double>> lonLatCoords) {
-        if (lonLatCoords == null || lonLatCoords.size() < 2) {
-            throw new IllegalArgumentException("LineString requires at least 2 coordinates");
-        }
-        Coordinate[] coords = new Coordinate[lonLatCoords.size()];
-        for (int i = 0; i < lonLatCoords.size(); i++) {
-            List<Double> pt = lonLatCoords.get(i);
-            coords[i] = new Coordinate(pt.get(0), pt.get(1));
-        }
-        LineString ls = GEOMETRY_FACTORY.createLineString(coords);
-        ls.setSRID(SRID_WGS84);
-        return ls;
-    }
-
-    public static MultiLineString createMultiLineStringFromLonLat(List<List<List<Double>>> lines) {
+    public static String serializeLines(List<List<List<Double>>> lines) {
         if (lines == null || lines.isEmpty()) {
-            throw new IllegalArgumentException("MultiLineString requires at least 1 line");
+            throw new IllegalArgumentException("Route coordinates are required");
         }
-        LineString[] lineStrings = new LineString[lines.size()];
-        for (int i = 0; i < lines.size(); i++) {
-            lineStrings[i] = createLineStringFromLonLat(lines.get(i));
+        try {
+            return JSON_MAPPER.writeValueAsString(lines);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to serialize route geometry coordinates", ex);
         }
-        MultiLineString mls = GEOMETRY_FACTORY.createMultiLineString(lineStrings);
-        mls.setSRID(SRID_WGS84);
-        return mls;
     }
 
-    public static Polygon createBufferCirclePolygon(double lat, double lon, double radiusMeters, int numPoints) {
-        Coordinate[] coords = new Coordinate[numPoints + 1];
-        double latRad = Math.toRadians(lat);
-        double dLat = radiusMeters / EARTH_RADIUS_METERS;
-        double dLon = dLat / Math.max(Math.cos(latRad), 0.01);
-        for (int i = 0; i < numPoints; i++) {
-            double theta = 2.0 * Math.PI * i / numPoints;
-            double pLat = lat + Math.toDegrees(dLat * Math.sin(theta));
-            double pLon = lon + Math.toDegrees(dLon * Math.cos(theta));
-            coords[i] = new Coordinate(pLon, pLat);
+    public static List<List<List<Double>>> deserializeLines(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
         }
-        coords[numPoints] = coords[0];
-        Polygon polygon = GEOMETRY_FACTORY.createPolygon(coords);
-        polygon.setSRID(SRID_WGS84);
-        return polygon;
+        try {
+            List<List<List<Double>>> parsed = JSON_MAPPER.readValue(json, LINES_TYPE);
+            return parsed != null ? parsed : List.of();
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to parse persisted route geometry coordinates", ex);
+        }
+    }
+
+    public static String detectGeometryType(List<List<List<Double>>> lines) {
+        return (lines != null && lines.size() > 1) ? "MultiLineString" : "LineString";
     }
 
     /**
-     * Converts a JTS LineString or MultiLineString into ordered segments of [lon, lat] points,
-     * preserving traversal order.
+     * Flattens ordered [lon, lat] coordinates across single or multi-line segments into a sequence of {@link LatLon}.
      */
-    public static List<List<List<Double>>> extractOrderedLineCoordinates(Geometry geometry) {
-        List<List<List<Double>>> lines = new ArrayList<>();
-        if (geometry instanceof LineString ls) {
-            lines.add(coordsToList(ls.getCoordinates()));
-        } else if (geometry instanceof MultiLineString mls) {
-            for (int i = 0; i < mls.getNumGeometries(); i++) {
-                LineString ls = (LineString) mls.getGeometryN(i);
-                lines.add(coordsToList(ls.getCoordinates()));
-            }
+    public static List<LatLon> flattenOrderedVertices(List<List<List<Double>>> lines) {
+        List<LatLon> vertices = new ArrayList<>();
+        if (lines == null) {
+            return vertices;
         }
-        return lines;
-    }
-
-    /**
-     * Flattens ordered coordinates of a LineString or MultiLineString into a single ordered vertex sequence.
-     */
-    public static List<Coordinate> flattenOrderedVertices(Geometry geometry) {
-        List<Coordinate> vertices = new ArrayList<>();
-        if (geometry instanceof LineString ls) {
-            for (Coordinate c : ls.getCoordinates()) {
-                vertices.add(c);
-            }
-        } else if (geometry instanceof MultiLineString mls) {
-            for (int i = 0; i < mls.getNumGeometries(); i++) {
-                LineString ls = (LineString) mls.getGeometryN(i);
-                Coordinate[] coords = ls.getCoordinates();
-                for (int j = 0; j < coords.length; j++) {
-                    if (!vertices.isEmpty() && j == 0 && vertices.get(vertices.size() - 1).equals2D(coords[j], 1e-7)) {
+        for (List<List<Double>> line : lines) {
+            if (line == null) continue;
+            for (int j = 0; j < line.size(); j++) {
+                List<Double> coord = line.get(j);
+                if (coord == null || coord.size() < 2) continue;
+                LatLon pt = new LatLon(coord.get(1), coord.get(0));
+                if (!vertices.isEmpty() && j == 0) {
+                    LatLon prev = vertices.get(vertices.size() - 1);
+                    if (Math.abs(prev.lat() - pt.lat()) < 1e-7 && Math.abs(prev.lon() - pt.lon()) < 1e-7) {
                         continue;
                     }
-                    vertices.add(coords[j]);
                 }
+                vertices.add(pt);
             }
         }
         return vertices;
     }
 
-    private static List<List<Double>> coordsToList(Coordinate[] coords) {
-        List<List<Double>> list = new ArrayList<>(coords.length);
-        for (Coordinate c : coords) {
-            list.add(List.of(c.x, c.y));
+    public static boolean polylineWithinRadius(
+            List<List<List<Double>>> lines,
+            double targetLat,
+            double targetLon,
+            double radiusMeters
+    ) {
+        List<LatLon> vertices = flattenOrderedVertices(lines);
+        if (vertices.size() < 2) {
+            if (vertices.size() == 1) {
+                LatLon p = vertices.get(0);
+                return haversineMeters(targetLat, targetLon, p.lat(), p.lon()) <= radiusMeters;
+            }
+            return false;
         }
-        return list;
+        // Loose degree bounding pad before computing metric segment projections
+        double padLatDeg = Math.toDegrees(radiusMeters / EARTH_RADIUS_METERS) + 0.005;
+        double cosLat = Math.max(Math.cos(Math.toRadians(targetLat)), 0.01);
+        double padLonDeg = padLatDeg / cosLat;
+
+        for (int i = 0; i < vertices.size() - 1; i++) {
+            LatLon a = vertices.get(i);
+            LatLon b = vertices.get(i + 1);
+            double minLat = Math.min(a.lat(), b.lat()) - padLatDeg;
+            double maxLat = Math.max(a.lat(), b.lat()) + padLatDeg;
+            double minLon = Math.min(a.lon(), b.lon()) - padLonDeg;
+            double maxLon = Math.max(a.lon(), b.lon()) + padLonDeg;
+            if (targetLat < minLat || targetLat > maxLat || targetLon < minLon || targetLon > maxLon) {
+                continue;
+            }
+            double[] proj = projectPointOntoSegment(targetLat, targetLon, a.lat(), a.lon(), b.lat(), b.lon());
+            if (proj[1] <= radiusMeters) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
@@ -196,64 +181,5 @@ public final class GeometryUtils {
         return new double[]{t, distMeters, segLen, bearing};
     }
 
-    public static double lineLengthMeters(LineString ls) {
-        Coordinate[] coords = ls.getCoordinates();
-        double total = 0.0;
-        for (int i = 1; i < coords.length; i++) {
-            total += haversineMeters(coords[i - 1].y, coords[i - 1].x, coords[i].y, coords[i].x);
-        }
-        return total;
-    }
-
-    /**
-     * Returns a copy of the JTS geometry with X and Y ordinates swapped and SRID preserved.
-     * Used to bridge JTS (lon, lat) and MySQL 8 SRID 4326 (lat, lon) internal axis order.
-     */
-    @SuppressWarnings("unchecked")
-    public static <G extends Geometry> G swapXY(G geometry) {
-        if (geometry == null) {
-            return null;
-        }
-        Geometry copy = geometry.copy();
-        copy.apply(new CoordinateSequenceFilter() {
-            @Override
-            public void filter(CoordinateSequence seq, int i) {
-                double x = seq.getX(i);
-                double y = seq.getY(i);
-                seq.setOrdinate(i, CoordinateSequence.X, y);
-                seq.setOrdinate(i, CoordinateSequence.Y, x);
-            }
-
-            @Override
-            public boolean isDone() {
-                return false;
-            }
-
-            @Override
-            public boolean isGeometryChanged() {
-                return true;
-            }
-        });
-        copy.setSRID(geometry.getSRID());
-        return (G) copy;
-    }
-
-    /**
-     * Builds a WGS84 bounding-box POLYGON WKT in (lon lat) order for MySQL 8 SPATIAL INDEX MBRIntersects pre-filtering.
-     */
-    public static String buildBoundingBoxWkt(double lat, double lon, double radiusMeters) {
-        double dLat = Math.toDegrees(radiusMeters / EARTH_RADIUS_METERS);
-        double dLon = dLat / Math.max(Math.cos(Math.toRadians(lat)), 0.01);
-        double minLat = Math.max(-89.9, lat - dLat);
-        double maxLat = Math.min(89.9, lat + dLat);
-        double minLon = Math.max(-179.9, lon - dLon);
-        double maxLon = Math.min(179.9, lon + dLon);
-        return String.format(java.util.Locale.US,
-                "POLYGON((%.6f %.6f, %.6f %.6f, %.6f %.6f, %.6f %.6f, %.6f %.6f))",
-                minLon, minLat,
-                maxLon, minLat,
-                maxLon, maxLat,
-                minLon, maxLat,
-                minLon, minLat);
-    }
+    public record LatLon(double lat, double lon) {}
 }

@@ -96,12 +96,13 @@ public class TripService {
                 .driver(driver)
                 .bus(bus)
                 .route(route)
-                .confirmedRouteSnapshot(route.getRouteGeometry().copy())
+                .confirmedRouteSnapshot(route.getRouteGeometry())
                 .routeVersion(route.getRouteVersion())
                 .status(TripStatus.ACTIVE)
                 .trackingStatus(TrackingStatus.LIVE)
                 .startedAt(now)
-                .latestLocation(GeometryUtils.createPoint(request.getLat(), request.getLon()))
+                .latestLat(request.getLat())
+                .latestLon(request.getLon())
                 .latestSpeed(request.getSpeed())
                 .latestHeading(request.getHeading())
                 .latestAccuracy(request.getAccuracy())
@@ -222,13 +223,13 @@ public class TripService {
         request.setConfirmed(true);
         Route updatedRoute = routeService.applyRouteChanges(trip.getRoute(), request);
 
-        trip.setConfirmedRouteSnapshot(updatedRoute.getRouteGeometry().copy());
+        trip.setConfirmedRouteSnapshot(updatedRoute.getRouteGeometry());
         trip.setRouteVersion(updatedRoute.getRouteVersion());
         trip.setRouteDeviationStatus(RouteDeviationStatus.ON_ROUTE);
-        if (trip.getLatestLocation() != null) {
+        if (trip.hasLatestLocation()) {
             List<RouteSegment> segments = routeSegmentRepository.findByRouteIdOrderBySegmentOrderAsc(updatedRoute.getId());
             LocationService.SegmentMatchResult match = locationService.matchOntoSegments(
-                    trip.getLatestLocation().getY(), trip.getLatestLocation().getX(),
+                    trip.getLatestLat(), trip.getLatestLon(),
                     trip.getLatestHeading(), trip.getLatestSpeed(),
                     segments, 0, 0.0, locationService.effectiveMaxDeviationMeters(trip.getLatestAccuracy()));
             trip.setRouteProgressMeters(match.progressMeters());
@@ -290,8 +291,8 @@ public class TripService {
                 .map(s -> RouteStopDto.builder()
                         .id(s.getId())
                         .stopName(s.getStopName())
-                        .lat(s.getLocation().getY())
-                        .lon(s.getLocation().getX())
+                        .lat(s.getLat())
+                        .lon(s.getLon())
                         .stopOrder(s.getStopOrder())
                         .routeProgressMeters(s.getRouteProgressMeters())
                         .pickupAllowed(s.isPickupAllowed())
@@ -305,8 +306,8 @@ public class TripService {
                 .map(p -> ApprovedPickupPointDto.builder()
                         .id(p.getId())
                         .locationName(p.getLocationName())
-                        .lat(p.getLocation().getY())
-                        .lon(p.getLocation().getX())
+                        .lat(p.getLat())
+                        .lon(p.getLon())
                         .routeProgressMeters(p.getRouteProgressMeters())
                         .pickupAllowed(p.isPickupAllowed())
                         .dropoffAllowed(p.isDropoffAllowed())
@@ -325,10 +326,10 @@ public class TripService {
                 .routeName(route.getRouteName())
                 .startName(route.getStartName())
                 .destinationName(route.getDestinationName())
-                .startLat(route.getStartLocation().getY())
-                .startLon(route.getStartLocation().getX())
-                .destinationLat(route.getDestinationLocation().getY())
-                .destinationLon(route.getDestinationLocation().getX())
+                .startLat(route.getStartLat())
+                .startLon(route.getStartLon())
+                .destinationLat(route.getDestLat())
+                .destinationLon(route.getDestLon())
                 .distanceMeters(route.getDistanceMeters())
                 .estimatedDurationSeconds(route.getEstimatedDurationSeconds())
                 .pickupPolicy(route.getPickupPolicy())
@@ -337,8 +338,8 @@ public class TripService {
                 .trackingStatus(trip.getTrackingStatus())
                 .startedAt(trip.getStartedAt())
                 .endedAt(trip.getEndedAt())
-                .latestLat(trip.getLatestLocation() != null ? trip.getLatestLocation().getY() : null)
-                .latestLon(trip.getLatestLocation() != null ? trip.getLatestLocation().getX() : null)
+                .latestLat(trip.getLatestLat())
+                .latestLon(trip.getLatestLon())
                 .latestSpeed(trip.getLatestSpeed())
                 .latestHeading(trip.getLatestHeading())
                 .latestAccuracy(trip.getLatestAccuracy())
@@ -349,7 +350,7 @@ public class TripService {
                 .interruptionReason(trip.getInterruptionReason())
                 .trackingSessionId(trip.getTrackingSessionId())
                 .lastSequenceNumber(trip.getLastSequenceNumber())
-                .coordinates(GeometryUtils.extractOrderedLineCoordinates(trip.getConfirmedRouteSnapshot()))
+                .coordinates(GeometryUtils.deserializeLines(trip.getConfirmedRouteSnapshot()))
                 .stops(stops)
                 .approvedPickupPoints(pickupPoints)
                 .build();

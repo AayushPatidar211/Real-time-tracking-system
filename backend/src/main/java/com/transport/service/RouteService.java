@@ -14,10 +14,6 @@ import com.transport.exception.ResourceNotFoundException;
 import com.transport.repository.*;
 import com.transport.util.GeometryUtils;
 import lombok.RequiredArgsConstructor;
-import org.locationtech.jts.geom.Coordinate;
-import org.locationtech.jts.geom.Geometry;
-import org.locationtech.jts.geom.LineString;
-import org.locationtech.jts.geom.Point;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,8 +64,8 @@ public class RouteService {
                 waypoints, "drive", request.isAlternatives() && waypoints.size() == 2);
 
         GeoapifyRouteOptionDto primary = options.get(0);
-        Geometry geometry = toJtsGeometry(primary.getCoordinates());
-        List<RouteSegment> tempSegments = buildRouteSegments(null, geometry, primary.getDistanceMeters(), primary.getEstimatedDurationSeconds());
+        List<RouteSegment> tempSegments = buildRouteSegments(
+                null, primary.getCoordinates(), primary.getDistanceMeters(), primary.getEstimatedDurationSeconds());
 
         List<RouteStopDto> previewStops = new ArrayList<>();
         int cursor = 0;
@@ -105,7 +101,7 @@ public class RouteService {
                 .orElseThrow(() -> new ResourceNotFoundException("Driver not found"));
 
         GeoapifyRouteOptionDto resolvedOption = resolveRouteGeometry(request);
-        Geometry routeGeom = toJtsGeometry(resolvedOption.getCoordinates());
+        String serializedGeometry = GeometryUtils.serializeLines(resolvedOption.getCoordinates());
 
         String routeName = (request.getRouteName() != null && !request.getRouteName().isBlank())
                 ? request.getRouteName().trim()
@@ -115,10 +111,12 @@ public class RouteService {
                 .driver(driver)
                 .routeName(routeName)
                 .startName(request.getStartName().trim())
-                .startLocation(GeometryUtils.createPoint(request.getStart().getLat(), request.getStart().getLon()))
+                .startLat(request.getStart().getLat())
+                .startLon(request.getStart().getLon())
                 .destinationName(request.getDestinationName().trim())
-                .destinationLocation(GeometryUtils.createPoint(request.getDestination().getLat(), request.getDestination().getLon()))
-                .routeGeometry(routeGeom)
+                .destLat(request.getDestination().getLat())
+                .destLon(request.getDestination().getLon())
+                .routeGeometry(serializedGeometry)
                 .distanceMeters(resolvedOption.getDistanceMeters())
                 .estimatedDurationSeconds(resolvedOption.getEstimatedDurationSeconds())
                 .pickupPolicy(request.getPickupPolicy())
@@ -186,7 +184,7 @@ public class RouteService {
     @Transactional
     public Route applyRouteChanges(Route route, RouteSaveRequest request) {
         GeoapifyRouteOptionDto resolvedOption = resolveRouteGeometry(request);
-        Geometry routeGeom = toJtsGeometry(resolvedOption.getCoordinates());
+        String serializedGeometry = GeometryUtils.serializeLines(resolvedOption.getCoordinates());
 
         String routeName = (request.getRouteName() != null && !request.getRouteName().isBlank())
                 ? request.getRouteName().trim()
@@ -194,10 +192,12 @@ public class RouteService {
 
         route.setRouteName(routeName);
         route.setStartName(request.getStartName().trim());
-        route.setStartLocation(GeometryUtils.createPoint(request.getStart().getLat(), request.getStart().getLon()));
+        route.setStartLat(request.getStart().getLat());
+        route.setStartLon(request.getStart().getLon());
         route.setDestinationName(request.getDestinationName().trim());
-        route.setDestinationLocation(GeometryUtils.createPoint(request.getDestination().getLat(), request.getDestination().getLon()));
-        route.setRouteGeometry(routeGeom);
+        route.setDestLat(request.getDestination().getLat());
+        route.setDestLon(request.getDestination().getLon());
+        route.setRouteGeometry(serializedGeometry);
         route.setDistanceMeters(resolvedOption.getDistanceMeters());
         route.setEstimatedDurationSeconds(resolvedOption.getEstimatedDurationSeconds());
         route.setPickupPolicy(request.getPickupPolicy());
@@ -217,8 +217,9 @@ public class RouteService {
     }
 
     private void rebuildDerivedRouteData(Route route, RouteSaveRequest request) {
+        List<List<List<Double>>> lines = GeometryUtils.deserializeLines(route.getRouteGeometry());
         List<RouteSegment> segments = buildRouteSegments(
-                route, route.getRouteGeometry(), route.getDistanceMeters(), route.getEstimatedDurationSeconds());
+                route, lines, route.getDistanceMeters(), route.getEstimatedDurationSeconds());
         routeSegmentRepository.saveAll(segments);
 
         List<RouteStop> stops = new ArrayList<>();
@@ -231,7 +232,8 @@ public class RouteService {
                 stops.add(RouteStop.builder()
                         .route(route)
                         .stopName(s.getStopName().trim())
-                        .location(GeometryUtils.createPoint(s.getLat(), s.getLon()))
+                        .lat(s.getLat())
+                        .lon(s.getLon())
                         .stopOrder(i + 1)
                         .routeProgressMeters(proj.routeProgressMeters())
                         .pickupAllowed(s.isPickupAllowed())
@@ -247,11 +249,11 @@ public class RouteService {
         if (request.getApprovedPickupPoints() != null && !request.getApprovedPickupPoints().isEmpty()) {
             for (RoutePreviewRequest.ApprovedPickupInputDto p : request.getApprovedPickupPoints()) {
                 ProjectionResult proj = projectSequentially(p.getLat(), p.getLon(), segments, 0);
-                Point pt = GeometryUtils.createPoint(p.getLat(), p.getLon());
                 ApprovalStatus status = p.getApprovalStatus() != null ? p.getApprovalStatus() : ApprovalStatus.APPROVED;
                 pickupPoints.add(ApprovedPickupPoint.builder()
                         .route(route)
-                        .location(pt)
+                        .lat(p.getLat())
+                        .lon(p.getLon())
                         .locationName(p.getLocationName().trim())
                         .routeProgressMeters(proj.routeProgressMeters())
                         .pickupAllowed(p.isPickupAllowed())
@@ -262,7 +264,9 @@ public class RouteService {
                     pickupZones.add(ApprovedPickupZone.builder()
                             .route(route)
                             .zoneName(p.getLocationName().trim() + " Pickup Zone")
-                            .zoneGeometry(GeometryUtils.createBufferCirclePolygon(p.getLat(), p.getLon(), 120.0, 16))
+                            .centerLat(p.getLat())
+                            .centerLon(p.getLon())
+                            .radiusMeters(120.0)
                             .approvalStatus(ApprovalStatus.APPROVED)
                             .build());
                 }
@@ -271,7 +275,8 @@ public class RouteService {
             // Also register start & stop points as approved pickup points when flexible pickup is enabled without custom points
             pickupPoints.add(ApprovedPickupPoint.builder()
                     .route(route)
-                    .location(route.getStartLocation())
+                    .lat(route.getStartLat())
+                    .lon(route.getStartLon())
                     .locationName(route.getStartName())
                     .routeProgressMeters(0.0)
                     .pickupAllowed(true)
@@ -282,7 +287,8 @@ public class RouteService {
                 if (stop.isPickupAllowed()) {
                     pickupPoints.add(ApprovedPickupPoint.builder()
                             .route(route)
-                            .location(stop.getLocation())
+                            .lat(stop.getLat())
+                            .lon(stop.getLon())
                             .locationName(stop.getStopName())
                             .routeProgressMeters(stop.getRouteProgressMeters())
                             .pickupAllowed(true)
@@ -365,23 +371,13 @@ public class RouteService {
         return waypoints;
     }
 
-    public Geometry toJtsGeometry(List<List<List<Double>>> lines) {
-        if (lines == null || lines.isEmpty()) {
-            throw new BadRequestException("Route geometry coordinates are required", "INVALID_ROUTE_GEOMETRY");
-        }
-        if (lines.size() == 1) {
-            return GeometryUtils.createLineStringFromLonLat(lines.get(0));
-        }
-        return GeometryUtils.createMultiLineStringFromLonLat(lines);
-    }
-
     public List<RouteSegment> buildRouteSegments(
             Route route,
-            Geometry geometry,
+            List<List<List<Double>>> lines,
             double reportedDistanceMeters,
             int reportedDurationSeconds
     ) {
-        List<Coordinate> vertices = GeometryUtils.flattenOrderedVertices(geometry);
+        List<GeometryUtils.LatLon> vertices = GeometryUtils.flattenOrderedVertices(lines);
         if (vertices.size() < 2) {
             throw new BadRequestException("Route geometry must have at least 2 vertices", "INVALID_ROUTE_GEOMETRY");
         }
@@ -390,8 +386,8 @@ public class RouteService {
         double rawTotal = 0.0;
         for (int i = 0; i < vertices.size() - 1; i++) {
             double len = GeometryUtils.haversineMeters(
-                    vertices.get(i).y, vertices.get(i).x,
-                    vertices.get(i + 1).y, vertices.get(i + 1).x);
+                    vertices.get(i).lat(), vertices.get(i).lon(),
+                    vertices.get(i + 1).lat(), vertices.get(i + 1).lon());
             rawLengths[i] = Math.max(len, 0.1);
             rawTotal += rawLengths[i];
         }
@@ -405,15 +401,16 @@ public class RouteService {
         for (int i = 0; i < rawLengths.length; i++) {
             double segDist = rawLengths[i] * scale;
             double segDur = (segDist / totalDist) * totalDuration;
-            Coordinate a = vertices.get(i);
-            Coordinate b = vertices.get(i + 1);
-            LineString ls = GeometryUtils.factory().createLineString(new Coordinate[]{a, b});
-            ls.setSRID(GeometryUtils.SRID_WGS84);
+            GeometryUtils.LatLon a = vertices.get(i);
+            GeometryUtils.LatLon b = vertices.get(i + 1);
 
             segments.add(RouteSegment.builder()
                     .route(route)
                     .segmentOrder(i)
-                    .segmentGeometry(ls)
+                    .startLat(a.lat())
+                    .startLon(a.lon())
+                    .endLat(b.lat())
+                    .endLon(b.lon())
                     .distanceMeters(segDist)
                     .cumulativeStartDistance(cumulative)
                     .cumulativeEndDistance(cumulative + segDist)
@@ -431,9 +428,8 @@ public class RouteService {
 
         for (int i = Math.max(0, startSegmentIndex); i < segments.size(); i++) {
             RouteSegment seg = segments.get(i);
-            Coordinate[] coords = seg.getSegmentGeometry().getCoordinates();
             double[] proj = GeometryUtils.projectPointOntoSegment(
-                    lat, lon, coords[0].y, coords[0].x, coords[1].y, coords[1].x);
+                    lat, lon, seg.getStartLat(), seg.getStartLon(), seg.getEndLat(), seg.getEndLon());
             double dist = proj[1];
             if (dist < bestDist) {
                 bestDist = dist;
@@ -449,8 +445,8 @@ public class RouteService {
                 .map(s -> RouteStopDto.builder()
                         .id(s.getId())
                         .stopName(s.getStopName())
-                        .lat(s.getLocation().getY())
-                        .lon(s.getLocation().getX())
+                        .lat(s.getLat())
+                        .lon(s.getLon())
                         .stopOrder(s.getStopOrder())
                         .routeProgressMeters(s.getRouteProgressMeters())
                         .pickupAllowed(s.isPickupAllowed())
@@ -464,8 +460,8 @@ public class RouteService {
                 .map(p -> ApprovedPickupPointDto.builder()
                         .id(p.getId())
                         .locationName(p.getLocationName())
-                        .lat(p.getLocation().getY())
-                        .lon(p.getLocation().getX())
+                        .lat(p.getLat())
+                        .lon(p.getLon())
                         .routeProgressMeters(p.getRouteProgressMeters())
                         .pickupAllowed(p.isPickupAllowed())
                         .dropoffAllowed(p.isDropoffAllowed())
@@ -473,23 +469,25 @@ public class RouteService {
                         .build())
                 .toList();
 
+        List<List<List<Double>>> lineCoordinates = GeometryUtils.deserializeLines(route.getRouteGeometry());
+
         return RouteResponse.builder()
                 .id(route.getId())
                 .driverId(route.getDriver().getId())
                 .routeName(route.getRouteName())
                 .startName(route.getStartName())
-                .startLat(route.getStartLocation().getY())
-                .startLon(route.getStartLocation().getX())
+                .startLat(route.getStartLat())
+                .startLon(route.getStartLon())
                 .destinationName(route.getDestinationName())
-                .destinationLat(route.getDestinationLocation().getY())
-                .destinationLon(route.getDestinationLocation().getX())
+                .destinationLat(route.getDestLat())
+                .destinationLon(route.getDestLon())
                 .distanceMeters(route.getDistanceMeters())
                 .estimatedDurationSeconds(route.getEstimatedDurationSeconds())
                 .pickupPolicy(route.getPickupPolicy())
                 .confirmed(route.isConfirmed())
                 .routeVersion(route.getRouteVersion())
-                .geometryType(route.getRouteGeometry().getGeometryType())
-                .coordinates(GeometryUtils.extractOrderedLineCoordinates(route.getRouteGeometry()))
+                .geometryType(GeometryUtils.detectGeometryType(lineCoordinates))
+                .coordinates(lineCoordinates)
                 .stops(stopDtos)
                 .approvedPickupPoints(pickupDtos)
                 .createdAt(route.getCreatedAt())

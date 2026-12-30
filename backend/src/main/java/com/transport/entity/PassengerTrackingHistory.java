@@ -1,13 +1,10 @@
 package com.transport.entity;
 
-import com.transport.config.MySqlSrid4326GeometryJdbcType;
 import com.transport.enums.PassengerTrackingStatus;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.JdbcType;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import org.locationtech.jts.geom.Point;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -38,16 +35,20 @@ public class PassengerTrackingHistory {
     @JoinColumn(name = "bus_id", nullable = false)
     private Bus bus;
 
-    @JdbcType(MySqlSrid4326GeometryJdbcType.class)
-    @Column(name = "pickup_location", nullable = false, columnDefinition = "POINT SRID 4326")
-    private Point pickupLocation;
+    @Column(name = "pickup_lat", nullable = false)
+    private Double pickupLat;
+
+    @Column(name = "pickup_lon", nullable = false)
+    private Double pickupLon;
 
     @Column(name = "pickup_name", nullable = false, length = 255)
     private String pickupName;
 
-    @JdbcType(MySqlSrid4326GeometryJdbcType.class)
-    @Column(name = "destination_location", nullable = false, columnDefinition = "POINT SRID 4326")
-    private Point destinationLocation;
+    @Column(name = "dest_lat", nullable = false)
+    private Double destLat;
+
+    @Column(name = "dest_lon", nullable = false)
+    private Double destLon;
 
     @Column(name = "destination_name", nullable = false, length = 255)
     private String destinationName;

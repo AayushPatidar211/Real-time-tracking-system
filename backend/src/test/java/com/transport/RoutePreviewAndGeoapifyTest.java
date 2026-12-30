@@ -3,7 +3,6 @@ package com.transport;
 import com.transport.config.AppProperties;
 import com.transport.config.CorsConfig;
 import com.transport.config.GeoapifyConfig;
-import com.transport.config.MySqlSrid4326GeometryJdbcType;
 import com.transport.config.SecurityConfig;
 import com.transport.controller.RouteController;
 import com.transport.dto.request.CoordinateDto;
@@ -20,14 +19,10 @@ import com.transport.security.RateLimitFilter;
 import com.transport.security.RestAccessDeniedHandler;
 import com.transport.security.RestAuthenticationEntryPoint;
 import com.transport.service.*;
-import com.transport.util.GeometryUtils;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.dialect.MySQLDialect;
-import org.hibernate.mapping.BasicValue;
-import org.hibernate.spatial.JTSGeometryJavaType;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -39,16 +34,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -268,18 +259,7 @@ class RoutePreviewAndGeoapifyTest {
     }
 
     @Test
-    void mysqlSpatialJdbcTypeWritesLatLonOrderInWkbAndIsResolvedByHibernate() throws Exception {
-        var pt = GeometryUtils.createPoint(22.7196, 75.8577);
-        var binder = MySqlSrid4326GeometryJdbcType.INSTANCE.getBinder(JTSGeometryJavaType.POINT_INSTANCE);
-        PreparedStatement ps = mock(PreparedStatement.class);
-        binder.bind(ps, pt, 1, null);
-        ArgumentCaptor<byte[]> cap = ArgumentCaptor.forClass(byte[].class);
-        verify(ps).setBytes(eq(1), cap.capture());
-        ByteBuffer bb = ByteBuffer.wrap(cap.getValue()).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(4326, bb.getInt(0));
-        assertEquals(75.8577, bb.getDouble(9), 1e-6, "First MYSQL_WKB ordinate must be longitude for MySQL SRID 4326");
-        assertEquals(22.7196, bb.getDouble(17), 1e-6, "Second MYSQL_WKB ordinate must be latitude for MySQL SRID 4326");
-
+    void hibernateEntitiesBindCleanlyWithStandardMySqlDialectWithoutSpatialExtension() {
         var reg = new StandardServiceRegistryBuilder()
                 .applySetting("hibernate.dialect", MySQLDialect.class.getName())
                 .applySetting("hibernate.connection.driver_class", "com.mysql.cj.jdbc.Driver")
@@ -288,15 +268,17 @@ class RoutePreviewAndGeoapifyTest {
         try {
             var meta = new MetadataSources(reg)
                     .addAnnotatedClass(User.class)
+                    .addAnnotatedClass(Bus.class)
                     .addAnnotatedClass(Route.class)
                     .addAnnotatedClass(RouteStop.class)
                     .addAnnotatedClass(RouteSegment.class)
                     .addAnnotatedClass(ApprovedPickupPoint.class)
                     .addAnnotatedClass(ApprovedPickupZone.class)
+                    .addAnnotatedClass(Trip.class)
                     .buildMetadata();
-            BasicValue bv = (BasicValue) meta.getEntityBinding(Route.class.getName())
-                    .getProperty("startLocation").getValue();
-            assertEquals(MySqlSrid4326GeometryJdbcType.class, bv.resolve().getJdbcType().getClass());
+            assertNotNull(meta.getEntityBinding(Route.class.getName()).getProperty("startLat"));
+            assertNotNull(meta.getEntityBinding(RouteSegment.class.getName()).getProperty("startLat"));
+            assertNotNull(meta.getEntityBinding(Trip.class.getName()).getProperty("latestLat"));
         } finally {
             StandardServiceRegistryBuilder.destroy(reg);
         }

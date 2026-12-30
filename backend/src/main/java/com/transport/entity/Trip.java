@@ -1,16 +1,12 @@
 package com.transport.entity;
 
-import com.transport.config.MySqlSrid4326GeometryJdbcType;
 import com.transport.enums.RouteDeviationStatus;
 import com.transport.enums.TrackingStatus;
 import com.transport.enums.TripStatus;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.JdbcType;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import org.locationtech.jts.geom.Geometry;
-import org.locationtech.jts.geom.Point;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -41,9 +37,8 @@ public class Trip {
     @JoinColumn(name = "route_id", nullable = false)
     private Route route;
 
-    @JdbcType(MySqlSrid4326GeometryJdbcType.class)
-    @Column(name = "confirmed_route_snapshot", nullable = false, columnDefinition = "GEOMETRY SRID 4326")
-    private Geometry confirmedRouteSnapshot;
+    @Column(name = "confirmed_route_snapshot", nullable = false, columnDefinition = "LONGTEXT")
+    private String confirmedRouteSnapshot;
 
     @Column(name = "route_version", nullable = false)
     private Integer routeVersion;
@@ -62,9 +57,11 @@ public class Trip {
     @Column(name = "ended_at")
     private Instant endedAt;
 
-    @JdbcType(MySqlSrid4326GeometryJdbcType.class)
-    @Column(name = "latest_location", columnDefinition = "POINT SRID 4326")
-    private Point latestLocation;
+    @Column(name = "latest_lat")
+    private Double latestLat;
+
+    @Column(name = "latest_lon")
+    private Double latestLon;
 
     @Column(name = "latest_speed")
     private Double latestSpeed;
@@ -111,6 +108,11 @@ public class Trip {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Transient
+    public boolean hasLatestLocation() {
+        return latestLat != null && latestLon != null;
+    }
 
     @PrePersist
     void prePersist() {
