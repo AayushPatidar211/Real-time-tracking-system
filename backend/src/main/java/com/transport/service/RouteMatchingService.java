@@ -41,7 +41,9 @@ public class RouteMatchingService {
 
     @Transactional(readOnly = true)
     public List<AvailableBusResponse> searchAvailableBuses(UUID passengerId, PassengerSearchRequest request) {
-        eventPublisher.registerSearchWatcher(passengerId);
+        if (passengerId != null) {
+            eventPublisher.registerSearchWatcher(passengerId);
+        }
 
         double pickupLat = request.getPickup().getLat();
         double pickupLon = request.getPickup().getLon();

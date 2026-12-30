@@ -111,6 +111,8 @@ Managed via Flyway migrations in `backend/src/main/resources/db/migration/`:
   - `uq_active_trip_driver` on `trips.active_driver_id` (`CASE WHEN status = 'ACTIVE' THEN driver_id ELSE NULL END`)
   - `uq_active_trip_bus` on `trips.active_bus_id` (`CASE WHEN status = 'ACTIVE' THEN bus_id ELSE NULL END`)
   - `uq_active_passenger_tracking` on `passenger_tracking_history.active_passenger_trip_key`
+- `V4__fix_srid4326_axis_order.sql`: Repairs any swapped `(lat, lon)` / `(lon, lat)` geometries created before axis-order normalization.
+- `V5__add_google_oauth_support.sql`: Makes `users.mobile_number` and `users.password_hash` nullable for Google-authenticated users, adds `email`, `email_verified`, `google_sub`, `auth_provider` (`LOCAL` / `GOOGLE` / `LOCAL_AND_GOOGLE`), and `avatar_url`, and enforces unique `(google_sub, role)` and `(email, role)` constraints so the same Google account can hold isolated `DRIVER` and `PASSENGER` profiles.
 
 ---
 
@@ -139,8 +141,9 @@ Implemented in `EtaService.java`:
 ## Spring Security & JWT Authentication
 
 - **Access Tokens**: Short-lived HMAC-SHA JWT (`15m` default) validated by `JwtAuthenticationFilter`.
+- **Google OAuth 2.0 (OpenID Connect)**: Stateless Sign In With Google via `@react-oauth/google` + server-side ID token verification (`POST /api/v1/auth/google` using `NimbusGoogleTokenVerifier` against Google's JWKS URI), issuing the exact same access JWT + rotated refresh token + `rt_refresh` HttpOnly cookie. When `GOOGLE_CLIENT_ID` is unset, local authentication keeps working normally (`POST /api/v1/auth/google` returns `503 GOOGLE_OAUTH_NOT_CONFIGURED` and the frontend hides the Google button).
 - **Refresh Sessions**: Opaque cryptographically random tokens stored as **SHA-256 hashes** in `refresh_sessions`, rotated on `/api/v1/auth/refresh`, with automatic full-family revocation if token reuse is detected.
-- **Role Isolation**: `DRIVER` and `PASSENGER` routes and STOMP commands are strictly segregated. Driver mobile numbers are never returned to passengers.
+- **Role Isolation**: `DRIVER` and `PASSENGER` routes and STOMP commands are strictly segregated. Driver mobile numbers, email addresses, and Google subject IDs are never returned to passengers.
 - **OTP Flag**: Controlled via `OTP_ENABLED=false` (default). When disabled, mobile numbers are honestly recorded as `mobileVerified=false` (`UNVERIFIED`), and mobile-only password recovery is disabled (`501 OTP_DISABLED`).
 
 ---
@@ -149,7 +152,7 @@ Implemented in `EtaService.java`:
 
 Base prefix: `/api/v1`
 
-- **Auth**: `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `PATCH /auth/profile`, `PATCH /auth/change-password`, `POST /auth/otp/{send,verify}`, `POST /auth/{forgot-password,reset-password}`
+- **Auth**: `POST /auth/register`, `POST /auth/login`, `POST /auth/google`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `PATCH /auth/profile`, `PATCH /auth/change-password`, `POST /auth/otp/{send,verify}`, `POST /auth/{forgot-password,reset-password}`
 - **Buses (DRIVER)**: `POST /buses`, `GET /buses/my-buses`, `GET /buses/{id}`, `PATCH /buses/{id}`, `DELETE /buses/{id}`
 - **Routes (DRIVER)**: `POST /routes/preview`, `POST /routes`, `GET /routes/my-routes`, `GET /routes/{id}`, `PATCH /routes/{id}`, `POST /routes/{id}/confirm`, `DELETE /routes/{id}`
 - **Trips (DRIVER)**: `POST /trips/start`, `GET /trips/active`, `GET /trips/history`, `GET /trips/{id}`, `POST /trips/{id}/stop`, `POST /trips/{id}/interrupt`, `POST /trips/{id}/update-route`, `POST /trips/{id}/location`
@@ -192,8 +195,8 @@ Geoapify is accessed exclusively through `GeoapifyService.java` using `GEOAPIFY_
 
 Copy `backend/.env.example` and `frontend/.env.example` and supply real environment variables via your IDE, OS, Docker Compose, or hosting dashboard (Spring Boot does not auto-load `.env` files by default).
 
-- Backend: `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `JWT_SECRET`, `GEOAPIFY_API_KEY`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `OTP_ENABLED`
-- Frontend: `VITE_API_BASE_URL`, `VITE_WS_URL`, `VITE_APP_NAME`
+- Backend: `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `JWT_SECRET`, `GEOAPIFY_API_KEY`, `GOOGLE_CLIENT_ID`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `OTP_ENABLED`
+- Frontend: `VITE_API_BASE_URL`, `VITE_WS_URL`, `VITE_APP_NAME`, `VITE_GOOGLE_CLIENT_ID`
 
 ---
 
@@ -217,6 +220,13 @@ cd frontend
 npm install
 npm run dev
 ```
+
+### 4. Google OAuth 2.0 Setup (Optional)
+Google Sign-In / Sign-Up degrades gracefully when omitted. To enable it:
+1. Open [Google Cloud Console → APIs & Services → Credentials](https://console.cloud.google.com/apis/credentials) and configure the **OAuth consent screen**.
+2. Create an **OAuth client ID** of type **Web application**.
+3. Under **Authorized JavaScript origins**, add your frontend origins (for example `http://localhost:5173` for local Vite dev, and your deployed Vercel HTTPS origin in production). Authorized redirect URIs are not needed because `@react-oauth/google` verifies ID tokens via `POST /api/v1/auth/google`.
+4. Set the **same** Client ID in both `GOOGLE_CLIENT_ID` (backend) and `VITE_GOOGLE_CLIENT_ID` (frontend, e.g. `frontend/.env.local`).
 
 ---
 

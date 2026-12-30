@@ -122,22 +122,172 @@ public class TrackingService {
         return buildTrackingResponse(record, null, eligible);
     }
 
+    @Transactional(readOnly = true)
+    public PassengerTrackingResponse getPublicLiveTrackingSnapshot(StartPassengerTrackingRequest request) {
+        Trip trip = tripRepository.findByIdWithDetails(request.getTripId())
+                .orElseThrow(() -> new ResourceNotFoundException("Trip not found", "TRIP_NOT_FOUND"));
+
+        return buildPublicSnapshotResponse(
+                trip,
+                request.getPickup().getLat(),
+                request.getPickup().getLon(),
+                request.getPickup().getName(),
+                request.getDestination().getLat(),
+                request.getDestination().getLon(),
+                request.getDestination().getName());
+    }
+
+    @Transactional(readOnly = true)
+    public PassengerTrackingResponse getPublicTripSnapshot(
+            UUID tripId,
+            Double pickupLat,
+            Double pickupLon,
+            String pickupName,
+            Double destLat,
+            Double destLon,
+            String destinationName
+    ) {
+        Trip trip = tripRepository.findByIdWithDetails(tripId)
+                .orElseThrow(() -> new ResourceNotFoundException("Trip not found", "TRIP_NOT_FOUND"));
+        Route route = trip.getRoute();
+
+        double resolvedPickupLat;
+        double resolvedPickupLon;
+        if (pickupLat != null || pickupLon != null) {
+            validateQueryCoords(pickupLat, pickupLon, "pickup");
+            resolvedPickupLat = pickupLat;
+            resolvedPickupLon = pickupLon;
+        } else {
+            resolvedPickupLat = route.getStartLocation().getY();
+            resolvedPickupLon = route.getStartLocation().getX();
+        }
+
+        double resolvedDestLat;
+        double resolvedDestLon;
+        if (destLat != null || destLon != null) {
+            validateQueryCoords(destLat, destLon, "destination");
+            resolvedDestLat = destLat;
+            resolvedDestLon = destLon;
+        } else {
+            resolvedDestLat = route.getDestinationLocation().getY();
+            resolvedDestLon = route.getDestinationLocation().getX();
+        }
+
+        return buildPublicSnapshotResponse(
+                trip,
+                resolvedPickupLat,
+                resolvedPickupLon,
+                pickupName != null && !pickupName.isBlank() ? pickupName : route.getStartName(),
+                resolvedDestLat,
+                resolvedDestLon,
+                destinationName != null && !destinationName.isBlank() ? destinationName : route.getDestinationName());
+    }
+
+    private PassengerTrackingResponse buildPublicSnapshotResponse(
+            Trip trip,
+            double pickupLat,
+            double pickupLon,
+            String requestedPickupName,
+            double destLat,
+            double destLon,
+            String requestedDestName
+    ) {
+        Route route = trip.getRoute();
+        String guidance = null;
+        boolean eligibleToTrack = false;
+        String resolvedPickupName = (requestedPickupName != null && !requestedPickupName.isBlank())
+                ? requestedPickupName.trim()
+                : route.getStartName();
+
+        if (trip.getStatus() == TripStatus.ACTIVE && trip.getTrackingStatus() != TrackingStatus.UNAVAILABLE) {
+            double pickupRadius = appProperties.getTracking().getPickupMatchRadiusMeters();
+            double destRadius = appProperties.getTracking().getDestinationMatchRadiusMeters();
+            Optional<AvailableBusResponse> match = routeMatchingService.evaluateTripMatch(
+                    trip, pickupLat, pickupLon, destLat, destLon, pickupRadius, destRadius);
+            if (match.isPresent()) {
+                eligibleToTrack = true;
+                guidance = match.get().getPickupGuidance();
+                if (requestedPickupName == null || requestedPickupName.isBlank()) {
+                    resolvedPickupName = match.get().getEligiblePickupName();
+                }
+            }
+        }
+
+        String resolvedDestName = (requestedDestName != null && !requestedDestName.isBlank())
+                ? requestedDestName.trim()
+                : route.getDestinationName();
+
+        PassengerTrackingStatus lifecycleStatus = trip.getStatus() == TripStatus.ACTIVE
+                ? PassengerTrackingStatus.TRACKING
+                : PassengerTrackingStatus.BUS_TRIP_ENDED;
+
+        return buildTrackingResponse(
+                null,
+                trip,
+                pickupLat,
+                pickupLon,
+                resolvedPickupName,
+                destLat,
+                destLon,
+                resolvedDestName,
+                lifecycleStatus,
+                trip.getStartedAt(),
+                trip.getEndedAt(),
+                guidance,
+                eligibleToTrack);
+    }
+
+    private void validateQueryCoords(Double lat, Double lon, String label) {
+        if (lat == null || lon == null
+                || !Double.isFinite(lat) || !Double.isFinite(lon)
+                || lat < -90.0 || lat > 90.0
+                || lon < -180.0 || lon > 180.0) {
+            throw new BadRequestException("Invalid " + label + " coordinates provided.", "INVALID_COORDINATES");
+        }
+    }
+
     public PassengerTrackingResponse buildTrackingResponse(
             PassengerTrackingHistory record,
             String explicitGuidance,
             boolean eligibleToTrack
     ) {
         Trip trip = tripRepository.findByIdWithDetails(record.getTrip().getId()).orElse(record.getTrip());
+        return buildTrackingResponse(
+                record.getId(),
+                trip,
+                record.getPickupLocation().getY(),
+                record.getPickupLocation().getX(),
+                record.getPickupName(),
+                record.getDestinationLocation().getY(),
+                record.getDestinationLocation().getX(),
+                record.getDestinationName(),
+                record.getStatus(),
+                record.getTrackingStartedAt(),
+                record.getTrackingEndedAt(),
+                explicitGuidance,
+                eligibleToTrack);
+    }
+
+    private PassengerTrackingResponse buildTrackingResponse(
+            UUID trackingId,
+            Trip trip,
+            double pickupLat,
+            double pickupLon,
+            String pickupName,
+            double destLat,
+            double destLon,
+            String passengerDestinationName,
+            PassengerTrackingStatus lifecycleStatus,
+            Instant trackingStartedAt,
+            Instant trackingEndedAt,
+            String explicitGuidance,
+            boolean eligibleToTrack
+    ) {
         Route route = trip.getRoute();
         List<RouteSegment> segments = routeSegmentRepository.findByRouteIdOrderBySegmentOrderAsc(route.getId());
         List<RouteStop> stops = routeStopRepository.findByRouteIdOrderByStopOrderAsc(route.getId());
         List<ApprovedPickupPoint> approvedPoints =
                 approvedPickupPointRepository.findByRouteIdOrderByRouteProgressMetersAsc(route.getId());
-
-        double pickupLat = record.getPickupLocation().getY();
-        double pickupLon = record.getPickupLocation().getX();
-        double destLat = record.getDestinationLocation().getY();
-        double destLon = record.getDestinationLocation().getX();
 
         double pickupProgress = projectPointProgress(pickupLat, pickupLon, segments, 0);
         double destProgress = projectPointProgress(destLat, destLon, segments, 0);
@@ -176,7 +326,7 @@ public class TrackingService {
                 .toList();
 
         return PassengerTrackingResponse.builder()
-                .trackingId(record.getId())
+                .trackingId(trackingId)
                 .tripId(trip.getId())
                 .busId(trip.getBus().getId())
                 .busName(trip.getBus().getBusName())
@@ -187,15 +337,15 @@ public class TrackingService {
                 .destinationName(route.getDestinationName())
                 .pickupPolicy(route.getPickupPolicy())
                 .routeVersion(trip.getRouteVersion())
-                .trackingLifecycleStatus(record.getStatus())
+                .trackingLifecycleStatus(lifecycleStatus)
                 .tripStatus(trip.getStatus())
                 .gpsTrackingStatus(trip.getTrackingStatus())
                 .routeDeviationStatus(trip.getRouteDeviationStatus())
                 .interruptionReason(trip.getInterruptionReason())
-                .pickupName(record.getPickupName())
+                .pickupName(pickupName)
                 .pickupLat(pickupLat)
                 .pickupLon(pickupLon)
-                .passengerDestinationName(record.getDestinationName())
+                .passengerDestinationName(passengerDestinationName)
                 .passengerDestinationLat(destLat)
                 .passengerDestinationLon(destLon)
                 .busLat(trip.getLatestLocation() != null ? trip.getLatestLocation().getY() : null)
@@ -207,8 +357,8 @@ public class TrackingService {
                 .busProgressMeters(trip.getRouteProgressMeters())
                 .pickupProgressMeters(pickupProgress)
                 .destinationProgressMeters(destProgress)
-                .trackingStartedAt(record.getTrackingStartedAt())
-                .trackingEndedAt(record.getTrackingEndedAt())
+                .trackingStartedAt(trackingStartedAt)
+                .trackingEndedAt(trackingEndedAt)
                 .eta(eta)
                 .pickupGuidance(explicitGuidance)
                 .eligibleToTrack(eligibleToTrack)

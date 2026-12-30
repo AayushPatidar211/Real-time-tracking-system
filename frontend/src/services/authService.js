@@ -15,6 +15,13 @@ export const authService = {
     return data;
   },
 
+  async googleAuth(idToken, role) {
+    const res = await api.post('/auth/google', { idToken, role });
+    const data = res.data.data;
+    tokenStorage.setSession(data);
+    return data;
+  },
+
   async logout() {
     const refreshToken = tokenStorage.getRefreshToken();
     try {

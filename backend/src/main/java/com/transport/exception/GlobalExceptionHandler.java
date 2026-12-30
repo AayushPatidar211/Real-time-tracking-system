@@ -66,6 +66,12 @@ public class GlobalExceptionHandler {
             } else if (msg.contains("uq_users_mobile_role")) {
                 userMessage = "An account with this mobile number and role already exists.";
                 code = "DUPLICATE_ACCOUNT";
+            } else if (msg.contains("uq_users_google_sub_role")) {
+                userMessage = "A Google account is already linked to this role.";
+                code = "DUPLICATE_GOOGLE_ACCOUNT";
+            } else if (msg.contains("uq_users_email_role")) {
+                userMessage = "An account with this email address and role already exists.";
+                code = "DUPLICATE_EMAIL_ACCOUNT";
             } else if (msg.contains("uq_active_passenger_tracking")) {
                 userMessage = "You are already actively tracking this trip.";
                 code = "ACTIVE_TRACKING_EXISTS";

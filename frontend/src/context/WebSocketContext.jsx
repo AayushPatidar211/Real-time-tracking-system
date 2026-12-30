@@ -1,24 +1,30 @@
-import { createContext, useEffect, useState } from 'react';
+import { createContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { stompService } from '../services/stompService';
 
 export const WebSocketContext = createContext(null);
 
 export function WebSocketProvider({ children }) {
-  const { isAuthenticated } = useAuth();
+  const { user, loading } = useAuth();
   const [connected, setConnected] = useState(false);
+  const identity = user?.id || 'guest';
+  const prevIdentityRef = useRef(null);
 
   useEffect(() => {
     const unsubStatus = stompService.onStatusChange(setConnected);
-    if (isAuthenticated) {
-      stompService.connect();
-    } else {
-      stompService.disconnect();
-    }
     return () => {
       unsubStatus();
     };
-  }, [isAuthenticated]);
+  }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    if (prevIdentityRef.current !== null && prevIdentityRef.current !== identity) {
+      stompService.disconnect();
+    }
+    prevIdentityRef.current = identity;
+    stompService.connect();
+  }, [identity, loading]);
 
   return (
     <WebSocketContext.Provider

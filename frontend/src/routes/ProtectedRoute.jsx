@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
-export function ProtectedRoute({ allowedRole }) {
+export function ProtectedRoute({ allowedRole, allowGuest = false }) {
   const { user, loading, isAuthenticated } = useAuth();
   const location = useLocation();
 
@@ -16,6 +16,9 @@ export function ProtectedRoute({ allowedRole }) {
   }
 
   if (!isAuthenticated) {
+    if (allowGuest) {
+      return <Outlet />;
+    }
     const loginPath = allowedRole === 'DRIVER' ? '/driver/login' : '/passenger/login';
     return <Navigate to={loginPath} state={{ from: location }} replace />;
   }

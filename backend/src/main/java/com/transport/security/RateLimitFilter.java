@@ -35,7 +35,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
         String clientIp = resolveClientIp(request);
         boolean allowed;
-        if (path.startsWith("/api/v1/auth/login") || path.startsWith("/api/v1/auth/register")) {
+        if (path.startsWith("/api/v1/auth/login")
+                || path.startsWith("/api/v1/auth/register")
+                || path.startsWith("/api/v1/auth/google")) {
             allowed = rateLimitService.tryConsumeAuth(clientIp);
         } else if (path.startsWith("/api/v1/locations/tiles/")) {
             allowed = true; // Tiles use dedicated server-side caching & Geoapify throttling

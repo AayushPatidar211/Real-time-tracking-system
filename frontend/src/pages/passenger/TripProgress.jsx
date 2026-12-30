@@ -3,29 +3,64 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { SkeletonCard } from '../../components/common/SkeletonCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { useAuth } from '../../hooks/useAuth';
 import { extractErrorMessage } from '../../services/api';
 import { passengerService } from '../../services/passengerService';
 import { formatDistance } from '../../utils/formatters';
 
+function readGuestActiveTracking() {
+  try {
+    const raw = sessionStorage.getItem('guest_active_tracking');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function TripProgress() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
+  const { isAuthenticated } = useAuth();
   const trackingIdParam = searchParams.get('trackingId');
+  const tripIdParam = searchParams.get('tripId');
 
   const [tracking, setTracking] = useState(location.state?.tracking || null);
   const [loading, setLoading] = useState(!location.state?.tracking);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (tracking && !trackingIdParam) return;
+    if (location.state?.tracking) return;
     const load = async () => {
       setLoading(true);
+      const guestSaved = readGuestActiveTracking();
       try {
-        if (trackingIdParam) {
-          setTracking(await passengerService.getHistoryDetail(trackingIdParam));
+        if (isAuthenticated) {
+          if (trackingIdParam) {
+            setTracking(await passengerService.getHistoryDetail(trackingIdParam));
+          } else if (tripIdParam) {
+            setTracking(await passengerService.getPublicTripSnapshot(tripIdParam));
+          } else {
+            const active = await passengerService.getActiveTracking();
+            setTracking(active?.[0] || null);
+          }
+          return;
+        }
+
+        const effectiveTripId = tripIdParam || guestSaved?.tripId;
+        if (!effectiveTripId) {
+          setTracking(null);
+          return;
+        }
+        if (guestSaved?.tripId === effectiveTripId && guestSaved?.pickup && guestSaved?.destination) {
+          setTracking(
+            await passengerService.getPublicLiveTracking({
+              tripId: effectiveTripId,
+              pickup: guestSaved.pickup,
+              destination: guestSaved.destination,
+            })
+          );
         } else {
-          const active = await passengerService.getActiveTracking();
-          setTracking(active?.[0] || null);
+          setTracking(await passengerService.getPublicTripSnapshot(effectiveTripId));
         }
       } catch (err) {
         setError(extractErrorMessage(err));
@@ -34,7 +69,7 @@ export function TripProgress() {
       }
     };
     load();
-  }, [trackingIdParam]);
+  }, [trackingIdParam, tripIdParam, isAuthenticated, location.state?.tracking]);
 
   if (loading) return <SkeletonCard lines={6} />;
 
@@ -83,7 +118,8 @@ export function TripProgress() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link
-            to={`/passenger/live-tracking?trackingId=${tracking.trackingId}`}
+            to={`/passenger/live-tracking${tracking.trackingId ? `?trackingId=${tracking.trackingId}` : `?tripId=${tracking.tripId}`}`}
+            state={{ tracking }}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1677FF] hover:underline mb-2"
           >
             <ArrowLeft className="w-3.5 h-3.5" />

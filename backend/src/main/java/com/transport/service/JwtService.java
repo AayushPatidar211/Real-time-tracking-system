@@ -53,14 +53,18 @@ public class JwtService {
     public String generateAccessToken(User user) {
         Instant now = Instant.now();
         Instant expiry = now.plusMillis(appProperties.getJwt().getAccessExpirationMs());
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .subject(user.getId().toString())
                 .claim("role", user.getRole().name())
-                .claim("mobile", user.getMobileNumber())
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(expiry))
-                .signWith(signingKey)
-                .compact();
+                .expiration(Date.from(expiry));
+        if (user.getMobileNumber() != null) {
+            builder.claim("mobile", user.getMobileNumber());
+        }
+        if (user.getEmail() != null) {
+            builder.claim("email", user.getEmail());
+        }
+        return builder.signWith(signingKey).compact();
     }
 
     public UserPrincipal parseAccessToken(String token) {

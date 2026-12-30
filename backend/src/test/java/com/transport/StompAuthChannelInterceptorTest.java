@@ -51,10 +51,18 @@ class StompAuthChannelInterceptorTest {
     }
 
     @Test
-    void shouldRejectConnectWithoutValidJwtAndAcceptWithValidJwt() {
-        StompHeaderAccessor missingHeader = StompHeaderAccessor.create(StompCommand.CONNECT);
-        Message<byte[]> msgMissing = MessageBuilder.createMessage(new byte[0], missingHeader.getMessageHeaders());
-        assertThatThrownBy(() -> interceptor.preSend(msgMissing, null))
+    void shouldAllowGuestConnectWithoutHeaderRejectInvalidJwtAndAcceptValidJwt() {
+        StompHeaderAccessor guestHeader = StompHeaderAccessor.create(StompCommand.CONNECT);
+        guestHeader.setLeaveMutable(true);
+        Message<byte[]> msgGuest = MessageBuilder.createMessage(new byte[0], guestHeader.getMessageHeaders());
+        Message<?> guestOut = interceptor.preSend(msgGuest, null);
+        assertThat(guestOut).isNotNull();
+        assertThat(guestHeader.getUser()).isNotNull();
+
+        StompHeaderAccessor invalidHeader = StompHeaderAccessor.create(StompCommand.CONNECT);
+        invalidHeader.setNativeHeader("Authorization", "Bearer invalid.jwt.token");
+        Message<byte[]> msgInvalid = MessageBuilder.createMessage(new byte[0], invalidHeader.getMessageHeaders());
+        assertThatThrownBy(() -> interceptor.preSend(msgInvalid, null))
                 .isInstanceOf(MessageDeliveryException.class);
 
         User driver = User.builder().id(UUID.randomUUID()).mobileNumber("+919876543210").role(UserRole.DRIVER).build();
@@ -68,6 +76,46 @@ class StompAuthChannelInterceptorTest {
         Message<?> out = interceptor.preSend(msgValid, null);
         assertThat(out).isNotNull();
         assertThat(validHeader.getUser()).isNotNull();
+    }
+
+    @Test
+    void shouldRestrictGuestSubscriptionsToActiveTripsAndBlockPrivateQueuesOrSends() {
+        UUID activeTripId = UUID.randomUUID();
+        Trip activeTrip = Trip.builder()
+                .id(activeTripId)
+                .driver(User.builder().id(UUID.randomUUID()).build())
+                .status(TripStatus.ACTIVE)
+                .build();
+        when(tripRepository.findByIdWithDetails(activeTripId)).thenReturn(Optional.of(activeTrip));
+
+        StompHeaderAccessor guestConnect = StompHeaderAccessor.create(StompCommand.CONNECT);
+        guestConnect.setLeaveMutable(true);
+        interceptor.preSend(MessageBuilder.createMessage(new byte[0], guestConnect.getMessageHeaders()), null);
+        var guestAuth = guestConnect.getUser();
+
+        StompHeaderAccessor subPublicTopic = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        subPublicTopic.setDestination("/topic/trip/" + activeTripId + "/location");
+        subPublicTopic.setUser(guestAuth);
+        assertThat(interceptor.preSend(MessageBuilder.createMessage(new byte[0], subPublicTopic.getMessageHeaders()), null))
+                .isNotNull();
+
+        StompHeaderAccessor subPrivateQueue = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        subPrivateQueue.setDestination("/user/queue/pickup-requests");
+        subPrivateQueue.setUser(guestAuth);
+        assertThatThrownBy(() -> interceptor.preSend(MessageBuilder.createMessage(new byte[0], subPrivateQueue.getMessageHeaders()), null))
+                .isInstanceOf(MessageDeliveryException.class);
+
+        StompHeaderAccessor sendGps = StompHeaderAccessor.create(StompCommand.SEND);
+        sendGps.setDestination("/app/trip/" + activeTripId + "/location");
+        sendGps.setUser(guestAuth);
+        assertThatThrownBy(() -> interceptor.preSend(MessageBuilder.createMessage(new byte[0], sendGps.getMessageHeaders()), null))
+                .isInstanceOf(MessageDeliveryException.class);
+
+        StompHeaderAccessor sendPickup = StompHeaderAccessor.create(StompCommand.SEND);
+        sendPickup.setDestination("/app/pickup/request");
+        sendPickup.setUser(guestAuth);
+        assertThatThrownBy(() -> interceptor.preSend(MessageBuilder.createMessage(new byte[0], sendPickup.getMessageHeaders()), null))
+                .isInstanceOf(MessageDeliveryException.class);
     }
 
     @Test

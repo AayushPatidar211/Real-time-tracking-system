@@ -5,8 +5,13 @@ import com.transport.config.CorsConfig;
 import com.transport.config.SecurityConfig;
 import com.transport.controller.AuthController;
 import com.transport.controller.BusController;
+import com.transport.controller.LocationController;
 import com.transport.controller.PassengerController;
+import com.transport.controller.PickupController;
+import com.transport.dto.response.PassengerTrackingResponse;
 import com.transport.entity.User;
+import com.transport.enums.PassengerTrackingStatus;
+import com.transport.enums.TripStatus;
 import com.transport.enums.UserRole;
 import com.transport.security.JwtAuthenticationFilter;
 import com.transport.security.RateLimitFilter;
@@ -25,13 +30,21 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = {AuthController.class, BusController.class, PassengerController.class})
+@WebMvcTest(controllers = {
+        AuthController.class,
+        BusController.class,
+        PassengerController.class,
+        PickupController.class,
+        LocationController.class
+})
 @Import({
         SecurityConfig.class,
         CorsConfig.class,
@@ -53,12 +66,68 @@ class AuthAndBusSecurityMockMvcTest {
     @MockitoBean private RouteMatchingService routeMatchingService;
     @MockitoBean private TrackingService trackingService;
     @MockitoBean private HistoryService historyService;
+    @MockitoBean private PickupService pickupService;
+    @MockitoBean private GeoapifyService geoapifyService;
 
     @Test
     void shouldRejectUnauthenticatedAccessToProtectedEndpoints() throws Exception {
         mockMvc.perform(get("/api/v1/buses/my-buses"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false));
+
+        mockMvc.perform(get("/api/v1/passenger/history"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
+
+        mockMvc.perform(post("/api/v1/passenger/tracking/start")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tripId\":\"" + UUID.randomUUID() + "\",\"pickup\":{\"lat\":22.7,\"lon\":75.8},\"destination\":{\"lat\":23.1,\"lon\":75.7}}"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/v1/pickup-requests")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tripId\":\"" + UUID.randomUUID() + "\",\"lat\":22.7,\"lon\":75.8}"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/auth/me"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldAllowGuestAccessToPublicSearchLiveTrackingAndLocationAutocomplete() throws Exception {
+        UUID tripId = UUID.randomUUID();
+        when(routeMatchingService.searchAvailableBuses(isNull(), any())).thenReturn(List.of());
+        when(geoapifyService.autocomplete(any(), any(), any())).thenReturn(List.of());
+        when(trackingService.getPublicLiveTrackingSnapshot(any())).thenReturn(
+                PassengerTrackingResponse.builder()
+                        .trackingId(null)
+                        .tripId(tripId)
+                        .busName("City Express")
+                        .registrationNumber("MP09AB1234")
+                        .trackingLifecycleStatus(PassengerTrackingStatus.TRACKING)
+                        .tripStatus(TripStatus.ACTIVE)
+                        .build()
+        );
+
+        mockMvc.perform(post("/api/v1/passenger/search")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pickup\":{\"lat\":22.7,\"lon\":75.8},\"destination\":{\"lat\":23.1,\"lon\":75.7}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        mockMvc.perform(post("/api/v1/passenger/public/live-tracking")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tripId\":\"" + tripId + "\",\"pickup\":{\"lat\":22.7,\"lon\":75.8},\"destination\":{\"lat\":23.1,\"lon\":75.7}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.trackingId").doesNotExist())
+                .andExpect(jsonPath("$.data.busName").value("City Express"))
+                .andExpect(jsonPath("$.data.driverEmail").doesNotExist())
+                .andExpect(jsonPath("$.data.driverMobileNumber").doesNotExist());
+
+        mockMvc.perform(get("/api/v1/locations/autocomplete").param("text", "Indore"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
     }
 
     @Test

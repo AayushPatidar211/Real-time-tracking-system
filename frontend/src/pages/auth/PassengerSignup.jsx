@@ -2,8 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
+import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton';
 import { useAuth } from '../../hooks/useAuth';
 import { extractErrorMessage } from '../../services/api';
 
@@ -22,7 +23,15 @@ const schema = z
 export function PassengerSignup() {
   const { register: registerAccount } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [serverError, setServerError] = useState(null);
+
+  const redirectTarget = (() => {
+    const from = location.state?.from;
+    if (typeof from === 'string' && from.startsWith('/')) return from;
+    if (from?.pathname) return `${from.pathname}${from.search || ''}`;
+    return '/passenger/dashboard';
+  })();
 
   const {
     register,
@@ -34,7 +43,7 @@ export function PassengerSignup() {
     setServerError(null);
     try {
       await registerAccount({ ...values, role: 'PASSENGER' });
-      navigate('/passenger/dashboard');
+      navigate(redirectTarget, { replace: true });
     } catch (err) {
       setServerError(extractErrorMessage(err));
     }
@@ -120,9 +129,19 @@ export function PassengerSignup() {
         </button>
       </form>
 
+      <GoogleSignInButton
+        role="PASSENGER"
+        text="signup_with"
+        onSuccess={() => navigate(redirectTarget, { replace: true })}
+      />
+
       <p className="text-center text-sm text-[#64748B]">
         Already have an account?{' '}
-        <Link to="/passenger/login" className="text-[#1677FF] font-semibold hover:underline">
+        <Link
+          to="/passenger/login"
+          state={{ from: location.state?.from }}
+          className="text-[#1677FF] font-semibold hover:underline"
+        >
           Login
         </Link>
       </p>

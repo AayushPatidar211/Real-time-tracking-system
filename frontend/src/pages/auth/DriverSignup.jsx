@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
+import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton';
 import { useAuth } from '../../hooks/useAuth';
 import { extractErrorMessage } from '../../services/api';
 
@@ -119,6 +120,12 @@ export function DriverSignup() {
           {isSubmitting ? 'Creating account...' : 'Sign Up'}
         </button>
       </form>
+
+      <GoogleSignInButton
+        role="DRIVER"
+        text="signup_with"
+        onSuccess={() => navigate('/driver/dashboard')}
+      />
 
       <p className="text-center text-sm text-[#64748B]">
         Already registered?{' '}

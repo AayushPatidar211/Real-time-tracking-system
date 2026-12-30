@@ -12,7 +12,7 @@ import { locationApiService, passengerService } from '../../services/passengerSe
 import { formatTimestamp } from '../../utils/formatters';
 
 export function PassengerDashboard() {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { position, requestCurrentLocation } = useGeolocation();
@@ -36,14 +36,27 @@ export function PassengerDashboard() {
   const [recentHistory, setRecentHistory] = useState([]);
   const [error, setError] = useState(null);
 
+  const guestActiveTracking = (() => {
+    try {
+      const raw = sessionStorage.getItem('guest_active_tracking');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
   const loadHistory = useCallback(async () => {
+    if (!isAuthenticated) {
+      setRecentHistory([]);
+      return;
+    }
     try {
       const res = await passengerService.getHistory(0, 4);
       setRecentHistory(res?.content || []);
     } catch {
       // non-fatal
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     loadHistory();
@@ -86,7 +99,7 @@ export function PassengerDashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-[#0F172A]">Welcome, {user?.fullName}</h1>
+        <h1 className="text-2xl font-semibold text-[#0F172A]">Welcome, {user?.fullName || 'Guest'}</h1>
         <p className="text-sm text-[#64748B]">
           Find approaching buses from your stop, intermediate town, or eligible roadside pickup point.
         </p>
@@ -219,12 +232,36 @@ export function PassengerDashboard() {
       <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-[#0F172A]">Recent Tracking History</h2>
-          <Link to="/passenger/history" className="text-sm font-semibold text-[#1677FF] hover:underline">
-            View All
-          </Link>
+          {isAuthenticated ? (
+            <Link to="/passenger/history" className="text-sm font-semibold text-[#1677FF] hover:underline">
+              View All
+            </Link>
+          ) : (
+            <Link
+              to="/passenger/login"
+              state={{ from: '/passenger/dashboard' }}
+              className="text-sm font-semibold text-amber-600 hover:underline"
+            >
+              Login / Sign Up
+            </Link>
+          )}
         </div>
 
-        {recentHistory.length === 0 ? (
+        {!isAuthenticated ? (
+          <div className="space-y-2.5">
+            <p className="text-sm text-[#64748B]">
+              You can search buses and track live without an account. Sign in anytime to save your tracking history across trips.
+            </p>
+            {guestActiveTracking?.tripId && (
+              <Link
+                to={`/passenger/live-tracking?tripId=${guestActiveTracking.tripId}`}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1677FF] hover:underline"
+              >
+                Resume Current Live Tracking <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
+          </div>
+        ) : recentHistory.length === 0 ? (
           <p className="text-sm text-[#64748B]">You have not tracked any buses yet.</p>
         ) : (
           <div className="divide-y divide-[#E2E8F0]">

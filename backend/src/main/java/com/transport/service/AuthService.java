@@ -2,6 +2,7 @@ package com.transport.service;
 
 import com.transport.config.AppProperties;
 import com.transport.dto.request.ChangePasswordRequest;
+import com.transport.dto.request.GoogleAuthRequest;
 import com.transport.dto.request.LoginRequest;
 import com.transport.dto.request.RegisterRequest;
 import com.transport.dto.request.UpdateProfileRequest;
@@ -9,6 +10,7 @@ import com.transport.dto.response.AuthResponse;
 import com.transport.dto.response.UserResponse;
 import com.transport.entity.RefreshSession;
 import com.transport.entity.User;
+import com.transport.enums.AuthProvider;
 import com.transport.enums.VerificationStatus;
 import com.transport.exception.BadRequestException;
 import com.transport.exception.ConflictException;
@@ -23,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -34,6 +37,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AppProperties appProperties;
+    private final GoogleTokenVerifier googleTokenVerifier;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -66,8 +70,58 @@ public class AuthService {
         User user = userRepository.findByMobileNumberAndRole(normalizedMobile, request.getRole())
                 .orElseThrow(() -> new UnauthorizedException("Invalid mobile number or password", "INVALID_CREDENTIALS"));
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        if (user.getPasswordHash() == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new UnauthorizedException("Invalid mobile number or password", "INVALID_CREDENTIALS");
+        }
+
+        return issueTokens(user);
+    }
+
+    @Transactional
+    public AuthResponse authenticateWithGoogle(GoogleAuthRequest request) {
+        GoogleTokenVerifier.GoogleUserInfo info = googleTokenVerifier.verify(request.getIdToken());
+        String normalizedEmail = info.email().trim().toLowerCase(Locale.ROOT);
+        String resolvedName = (info.fullName() != null && !info.fullName().isBlank())
+                ? info.fullName().trim()
+                : normalizedEmail.substring(0, normalizedEmail.indexOf('@'));
+        if (resolvedName.length() > 120) {
+            resolvedName = resolvedName.substring(0, 120);
+        }
+
+        User user = userRepository.findByGoogleSubAndRole(info.sub(), request.getRole()).orElse(null);
+
+        if (user == null) {
+            user = userRepository.findByEmailIgnoreCaseAndRole(normalizedEmail, request.getRole()).orElse(null);
+            if (user != null) {
+                if (!info.emailVerified()) {
+                    throw new UnauthorizedException("Google email is not verified", "INVALID_GOOGLE_TOKEN");
+                }
+                user.setGoogleSub(info.sub());
+                user.setEmail(normalizedEmail);
+                user.setEmailVerified(true);
+                if ((user.getAvatarUrl() == null || user.getAvatarUrl().isBlank()) && info.pictureUrl() != null) {
+                    user.setAvatarUrl(info.pictureUrl());
+                }
+                user.setAuthProvider(user.getPasswordHash() != null ? AuthProvider.LOCAL_AND_GOOGLE : AuthProvider.GOOGLE);
+                user = userRepository.save(user);
+            }
+        }
+
+        if (user == null) {
+            user = User.builder()
+                    .fullName(resolvedName)
+                    .mobileNumber(null)
+                    .passwordHash(null)
+                    .email(normalizedEmail)
+                    .emailVerified(true)
+                    .googleSub(info.sub())
+                    .avatarUrl(info.pictureUrl())
+                    .authProvider(AuthProvider.GOOGLE)
+                    .role(request.getRole())
+                    .mobileVerified(false)
+                    .verificationStatus(VerificationStatus.UNVERIFIED)
+                    .build();
+            user = userRepository.save(user);
         }
 
         return issueTokens(user);
@@ -125,6 +179,19 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found", "USER_NOT_FOUND"));
         user.setFullName(request.getFullName().trim());
+        if (request.getMobileNumber() != null && !request.getMobileNumber().isBlank()) {
+            String normalizedMobile = IndianMobileValidator.normalizeAndValidate(request.getMobileNumber());
+            if (!normalizedMobile.equals(user.getMobileNumber())) {
+                if (userRepository.existsByMobileNumberAndRole(normalizedMobile, user.getRole())) {
+                    throw new ConflictException(
+                            "An account with this mobile number already exists for role " + user.getRole(),
+                            "DUPLICATE_ACCOUNT");
+                }
+                user.setMobileNumber(normalizedMobile);
+                user.setMobileVerified(false);
+                user.setVerificationStatus(VerificationStatus.UNVERIFIED);
+            }
+        }
         user = userRepository.save(user);
         return toUserResponse(user);
     }
@@ -136,6 +203,9 @@ public class AuthService {
         }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found", "USER_NOT_FOUND"));
+        if (user.getPasswordHash() == null) {
+            throw new BadRequestException("Google-only accounts do not have a local password.", "GOOGLE_ACCOUNT_NO_PASSWORD");
+        }
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
             throw new BadRequestException("Current password is incorrect", "INVALID_CURRENT_PASSWORD");
         }
@@ -173,6 +243,11 @@ public class AuthService {
                 .id(user.getId())
                 .fullName(user.getFullName())
                 .mobileNumber(user.getMobileNumber())
+                .email(user.getEmail())
+                .emailVerified(user.isEmailVerified())
+                .authProvider(user.getAuthProvider())
+                .avatarUrl(user.getAvatarUrl())
+                .hasPassword(user.getPasswordHash() != null)
                 .role(user.getRole())
                 .mobileVerified(user.isMobileVerified())
                 .verificationStatus(user.getVerificationStatus())

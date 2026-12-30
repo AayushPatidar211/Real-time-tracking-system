@@ -1,13 +1,16 @@
 import { Bell, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { LoginRequiredCard } from '../../components/common/LoginRequiredCard';
 import { SkeletonCard } from '../../components/common/SkeletonCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { useAuth } from '../../hooks/useAuth';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { extractErrorMessage } from '../../services/api';
 import { pickupService } from '../../services/passengerService';
 import { formatTimestamp } from '../../utils/formatters';
 
 export function PassengerPickupRequests() {
+  const { isAuthenticated } = useAuth();
   const { subscribe } = useWebSocket();
   const [requests, setRequests] = useState([]);
   const [page, setPage] = useState(0);
@@ -17,6 +20,10 @@ export function PassengerPickupRequests() {
   const [cancellingId, setCancellingId] = useState(null);
 
   const load = useCallback(async () => {
+    if (!isAuthenticated) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -28,18 +35,19 @@ export function PassengerPickupRequests() {
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, [page, isAuthenticated]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     const unsub = subscribe('/user/queue/pickup-requests', (updated) => {
       setRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
     });
     return () => unsub();
-  }, [subscribe]);
+  }, [subscribe, isAuthenticated]);
 
   const handleCancel = async (id) => {
     setCancellingId(id);
@@ -54,11 +62,27 @@ export function PassengerPickupRequests() {
     }
   };
 
+  if (!isAuthenticated) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-[#0F172A]">Pickup Requests</h1>
+          <p className="text-sm text-[#64748B]">Manage your roadside pickup notifications sent to bus drivers</p>
+        </div>
+        <LoginRequiredCard
+          icon={Bell}
+          title="Login to Manage Pickup Requests"
+          description="Notify bus drivers of your pickup point and view real-time driver responses by signing in. Live bus tracking is always free without an account."
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-[#0F172A]">My Pickup Requests</h1>
-        <p className="text-sm text-[#64748B]">Track driver acknowledgements for your roadside or stop pickup requests.</p>
+        <h1 className="text-2xl font-semibold text-[#0F172A]">Pickup Requests</h1>
+        <p className="text-sm text-[#64748B]">Manage your roadside pickup notifications sent to bus drivers</p>
       </div>
 
       {error && <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-[#DC2626]">{error}</div>}

@@ -11,6 +11,28 @@ export const passengerService = {
     return res.data.data;
   },
 
+  async getPublicLiveTracking(payload) {
+    const res = await api.post('/passenger/public/live-tracking', payload);
+    return res.data.data;
+  },
+
+  async getPublicTripSnapshot(tripId, params = {}) {
+    const search = new URLSearchParams();
+    if (params.pickupLat != null && params.pickupLon != null) {
+      search.set('pickupLat', String(params.pickupLat));
+      search.set('pickupLon', String(params.pickupLon));
+    }
+    if (params.pickupName) search.set('pickupName', params.pickupName);
+    if (params.destLat != null && params.destLon != null) {
+      search.set('destLat', String(params.destLat));
+      search.set('destLon', String(params.destLon));
+    }
+    if (params.destinationName) search.set('destinationName', params.destinationName);
+    const qs = search.toString();
+    const res = await api.get(`/passenger/public/trips/${tripId}${qs ? `?${qs}` : ''}`);
+    return res.data.data;
+  },
+
   async getActiveTracking() {
     const res = await api.get('/passenger/tracking/active');
     return res.data.data;

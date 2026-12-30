@@ -22,8 +22,6 @@ class StompService {
   }
 
   connect() {
-    const token = tokenStorage.getAccessToken();
-    if (!token) return;
     if (this.client && this.client.active) return;
 
     this.client = new Client({
@@ -37,13 +35,13 @@ class StompService {
           try {
             currentToken = await refreshAccessToken();
           } catch {
-            // Token refresh failed; connection will fail cleanly
+            // Token refresh failed; fall back to anonymous guest connection if needed
           }
         }
         if (this.client) {
-          this.client.connectHeaders = {
-            Authorization: currentToken ? `Bearer ${currentToken}` : '',
-          };
+          this.client.connectHeaders = currentToken
+            ? { Authorization: `Bearer ${currentToken}` }
+            : {};
         }
       },
       onConnect: () => {

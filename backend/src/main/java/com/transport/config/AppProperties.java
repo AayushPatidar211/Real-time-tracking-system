@@ -20,6 +20,7 @@ public class AppProperties {
     private Tracking tracking = new Tracking();
     private Eta eta = new Eta();
     private Swagger swagger = new Swagger();
+    private GoogleOAuth googleOauth = new GoogleOAuth();
 
     @Getter
     @Setter
@@ -66,5 +67,16 @@ public class AppProperties {
     @Setter
     public static class Swagger {
         private boolean enabled = true;
+    }
+
+    @Getter
+    @Setter
+    public static class GoogleOAuth {
+        private String clientId = "";
+        private String jwkSetUri = "https://www.googleapis.com/oauth2/v3/certs";
+
+        public boolean isConfigured() {
+            return clientId != null && !clientId.isBlank() && !clientId.startsWith("YOUR_");
+        }
     }
 }

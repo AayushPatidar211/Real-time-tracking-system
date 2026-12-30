@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { SkeletonCard } from '../../components/common/SkeletonCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { useAuth } from '../../hooks/useAuth';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { extractErrorMessage } from '../../services/api';
 import { passengerService } from '../../services/passengerService';
@@ -11,6 +12,7 @@ import { formatDistance, formatPickupPolicy, formatRelativeTime } from '../../ut
 export function AvailableBuses() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const { subscribe } = useWebSocket();
 
   const searchParams =
@@ -49,8 +51,9 @@ export function AvailableBuses() {
     performSearch();
   }, [performSearch]);
 
-  // Auto-refresh when backend pushes search invalidation events over STOMP
+  // Auto-refresh when backend pushes search invalidation events over STOMP (authenticated passengers)
   useEffect(() => {
+    if (!isAuthenticated) return;
     const unsub = subscribe('/user/queue/search-updates', () => {
       if (debounceRefreshRef.current) clearTimeout(debounceRefreshRef.current);
       debounceRefreshRef.current = setTimeout(() => {
@@ -61,7 +64,7 @@ export function AvailableBuses() {
       unsub();
       if (debounceRefreshRef.current) clearTimeout(debounceRefreshRef.current);
     };
-  }, [subscribe, performSearch]);
+  }, [subscribe, performSearch, isAuthenticated]);
 
   if (!searchParams?.pickup || !searchParams?.destination) {
     return <Navigate to="/passenger/dashboard" replace />;
@@ -70,6 +73,20 @@ export function AvailableBuses() {
   const handleTrackLive = async (bus) => {
     setStartingTripId(bus.tripId);
     setError(null);
+    if (!isAuthenticated) {
+      sessionStorage.setItem(
+        'guest_active_tracking',
+        JSON.stringify({
+          tripId: bus.tripId,
+          pickup: searchParams.pickup,
+          destination: searchParams.destination,
+        })
+      );
+      setStartingTripId(null);
+      navigate(`/passenger/live-tracking?tripId=${bus.tripId}`);
+      return;
+    }
+
     try {
       const tracking = await passengerService.startTracking(
         bus.tripId,

@@ -1,22 +1,34 @@
-import { AlertTriangle, Bell, Clock, Footprints, ListChecks, Radio, StopCircle } from 'lucide-react';
+import { AlertTriangle, Bell, Clock, Footprints, ListChecks, LogIn, Radio, StopCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { SkeletonCard } from '../../components/common/SkeletonCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { LiveTrackingMap } from '../../components/maps/LiveTrackingMap';
+import { useAuth } from '../../hooks/useAuth';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { extractErrorMessage } from '../../services/api';
 import { locationApiService, passengerService, pickupService } from '../../services/passengerService';
 import { formatDistance, formatRelativeTime, formatSpeed } from '../../utils/formatters';
 
+function readGuestActiveTracking() {
+  try {
+    const raw = sessionStorage.getItem('guest_active_tracking');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function LiveTracking() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const { subscribe } = useWebSocket();
 
   const trackingIdParam = searchParams.get('trackingId');
+  const tripIdParam = searchParams.get('tripId');
   const [tracking, setTracking] = useState(location.state?.tracking || null);
   const [loading, setLoading] = useState(!location.state?.tracking);
   const [error, setError] = useState(null);
@@ -31,20 +43,61 @@ export function LiveTracking() {
   const loadTracking = useCallback(async () => {
     setLoading(true);
     setError(null);
+    const guestSaved = readGuestActiveTracking();
+
     try {
-      if (trackingIdParam) {
-        const detail = await passengerService.getHistoryDetail(trackingIdParam);
-        setTracking(detail);
+      if (isAuthenticated) {
+        if (trackingIdParam) {
+          const detail = await passengerService.getHistoryDetail(trackingIdParam);
+          setTracking(detail);
+        } else if (tripIdParam) {
+          if (guestSaved?.tripId === tripIdParam && guestSaved?.pickup && guestSaved?.destination) {
+            try {
+              const started = await passengerService.startTracking(
+                tripIdParam,
+                guestSaved.pickup,
+                guestSaved.destination
+              );
+              sessionStorage.removeItem('guest_active_tracking');
+              setTracking(started);
+              return;
+            } catch {
+              // Fall back to public snapshot if trip no longer allows starting history
+            }
+          }
+          const snapshot = await passengerService.getPublicTripSnapshot(tripIdParam);
+          setTracking(snapshot);
+        } else {
+          const activeList = await passengerService.getActiveTracking();
+          setTracking(activeList?.[0] || null);
+        }
+        return;
+      }
+
+      // Guest mode: fetch public live tracking snapshot without invoking authenticated APIs
+      const effectiveTripId = tripIdParam || guestSaved?.tripId;
+      if (!effectiveTripId) {
+        setTracking(null);
+        return;
+      }
+
+      if (guestSaved?.tripId === effectiveTripId && guestSaved?.pickup && guestSaved?.destination) {
+        const snapshot = await passengerService.getPublicLiveTracking({
+          tripId: effectiveTripId,
+          pickup: guestSaved.pickup,
+          destination: guestSaved.destination,
+        });
+        setTracking(snapshot);
       } else {
-        const activeList = await passengerService.getActiveTracking();
-        setTracking(activeList?.[0] || null);
+        const snapshot = await passengerService.getPublicTripSnapshot(effectiveTripId);
+        setTracking(snapshot);
       }
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [trackingIdParam]);
+  }, [trackingIdParam, tripIdParam, isAuthenticated]);
 
   useEffect(() => {
     loadTracking();
@@ -52,7 +105,7 @@ export function LiveTracking() {
 
   // Live STOMP subscriptions
   useEffect(() => {
-    if (!tracking?.tripId || !tracking?.trackingId) return;
+    if (!tracking?.tripId) return;
 
     const unsubLoc = subscribe(`/topic/trip/${tracking.tripId}/location`, (evt) => {
       if (!evt.accepted) return;
@@ -77,8 +130,23 @@ export function LiveTracking() {
       const now = Date.now();
       if (now - lastEtaRefreshRef.current > 30000) {
         lastEtaRefreshRef.current = now;
-        passengerService
-          .getHistoryDetail(tracking.trackingId)
+        const refreshPromise =
+          isAuthenticated && tracking.trackingId
+            ? passengerService.getHistoryDetail(tracking.trackingId)
+            : passengerService.getPublicLiveTracking({
+                tripId: tracking.tripId,
+                pickup: {
+                  lat: tracking.pickupLat,
+                  lon: tracking.pickupLon,
+                  name: tracking.pickupName,
+                },
+                destination: {
+                  lat: tracking.passengerDestinationLat,
+                  lon: tracking.passengerDestinationLon,
+                  name: tracking.passengerDestinationName,
+                },
+              });
+        refreshPromise
           .then((fresh) => setTracking((prev) => (prev ? { ...prev, eta: fresh.eta } : fresh)))
           .catch(() => {});
       }
@@ -121,10 +189,26 @@ export function LiveTracking() {
       unsubTrackingStatus();
       unsubRoute();
     };
-  }, [tracking?.tripId, tracking?.trackingId, subscribe]);
+  }, [
+    tracking?.tripId,
+    tracking?.trackingId,
+    tracking?.pickupLat,
+    tracking?.pickupLon,
+    tracking?.pickupName,
+    tracking?.passengerDestinationLat,
+    tracking?.passengerDestinationLon,
+    tracking?.passengerDestinationName,
+    isAuthenticated,
+    subscribe,
+  ]);
 
   const handleStopTracking = async () => {
-    if (!tracking?.trackingId) return;
+    if (!isAuthenticated || !tracking?.trackingId) {
+      sessionStorage.removeItem('guest_active_tracking');
+      setStopConfirmOpen(false);
+      navigate('/passenger/dashboard');
+      return;
+    }
     setBusy(true);
     try {
       await passengerService.stopTracking(tracking.trackingId);
@@ -225,7 +309,7 @@ export function LiveTracking() {
 
         <div className="flex flex-wrap gap-2.5">
           <Link
-            to={`/passenger/trip-progress?trackingId=${tracking.trackingId}`}
+            to={`/passenger/trip-progress${tracking.trackingId ? `?trackingId=${tracking.trackingId}` : `?tripId=${tracking.tripId}`}`}
             state={{ tracking }}
             className="px-4 h-11 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] inline-flex items-center gap-2"
           >
@@ -375,14 +459,29 @@ export function LiveTracking() {
 
             {!tripEnded && (
               <div className="space-y-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setPickupModalOpen(true)}
-                  className="w-full h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Bell className="w-4 h-4" />
-                  Request Pickup
-                </button>
+                {isAuthenticated ? (
+                  <button
+                    type="button"
+                    onClick={() => setPickupModalOpen(true)}
+                    className="w-full h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Bell className="w-4 h-4" />
+                    Request Pickup
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate('/passenger/login', {
+                        state: { from: `${location.pathname}${location.search || `?tripId=${tracking.tripId}`}` },
+                      })
+                    }
+                    className="w-full h-11 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    Login to Request Pickup
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleLoadWalkingRoute}

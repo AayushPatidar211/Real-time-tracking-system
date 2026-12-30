@@ -1,3 +1,4 @@
+import { GoogleOAuthProvider } from '@react-oauth/google';
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
@@ -53,7 +54,8 @@ function RouteFallback() {
 }
 
 export default function App() {
-  return (
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+  const content = (
     <BrowserRouter>
       <AuthProvider>
         <LocationProvider>
@@ -85,7 +87,7 @@ export default function App() {
                   </Route>
                 </Route>
 
-                <Route element={<ProtectedRoute allowedRole="PASSENGER" />}>
+                <Route element={<ProtectedRoute allowedRole="PASSENGER" allowGuest />}>
                   <Route element={<PassengerLayout />}>
                     <Route path="/passenger" element={<Navigate to="/passenger/dashboard" replace />} />
                     <Route path="/passenger/dashboard" element={<PassengerDashboard />} />
@@ -106,4 +108,9 @@ export default function App() {
       </AuthProvider>
     </BrowserRouter>
   );
+
+  if (googleClientId && !googleClientId.startsWith('YOUR_')) {
+    return <GoogleOAuthProvider clientId={googleClientId}>{content}</GoogleOAuthProvider>;
+  }
+  return content;
 }

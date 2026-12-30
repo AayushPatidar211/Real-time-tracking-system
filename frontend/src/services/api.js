@@ -88,8 +88,15 @@ api.interceptors.response.use(
       !original._retry &&
       !original.url?.includes('/auth/login') &&
       !original.url?.includes('/auth/register') &&
+      !original.url?.includes('/auth/google') &&
       !original.url?.includes('/auth/refresh')
     ) {
+      const hasSession = Boolean(
+        tokenStorage.getAccessToken() || tokenStorage.getRefreshToken() || tokenStorage.getUser()
+      );
+      if (!hasSession) {
+        return Promise.reject(error);
+      }
       original._retry = true;
       try {
         const newAccessToken = await refreshAccessToken();

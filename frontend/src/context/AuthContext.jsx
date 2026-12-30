@@ -48,6 +48,12 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const loginWithGoogle = async (idToken, role) => {
+    const data = await authService.googleAuth(idToken, role);
+    setUser(data.user);
+    return data.user;
+  };
+
   const logout = async () => {
     stompService.disconnect();
     await authService.logout();
@@ -74,6 +80,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user),
         register,
         login,
+        loginWithGoogle,
         logout,
         updateProfile,
         changePassword,

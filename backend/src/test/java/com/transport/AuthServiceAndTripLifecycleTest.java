@@ -13,6 +13,7 @@ import com.transport.exception.UnauthorizedException;
 import com.transport.repository.RefreshSessionRepository;
 import com.transport.repository.UserRepository;
 import com.transport.service.AuthService;
+import com.transport.service.GoogleTokenVerifier;
 import com.transport.service.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,7 @@ class AuthServiceAndTripLifecycleTest {
 
     @Mock private UserRepository userRepository;
     @Mock private RefreshSessionRepository refreshSessionRepository;
+    @Mock private GoogleTokenVerifier googleTokenVerifier;
 
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
@@ -53,7 +55,7 @@ class AuthServiceAndTripLifecycleTest {
         initMethod.setAccessible(true);
         initMethod.invoke(jwtService);
 
-        authService = new AuthService(userRepository, refreshSessionRepository, passwordEncoder, jwtService, props);
+        authService = new AuthService(userRepository, refreshSessionRepository, passwordEncoder, jwtService, props, googleTokenVerifier);
     }
 
     @Test

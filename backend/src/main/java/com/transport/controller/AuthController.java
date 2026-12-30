@@ -53,6 +53,17 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.ok("Login successful", response));
     }
 
+    @PostMapping("/google")
+    public ResponseEntity<ApiResponse<AuthResponse>> googleAuth(
+            @Valid @RequestBody GoogleAuthRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
+        AuthResponse response = authService.authenticateWithGoogle(request);
+        attachRefreshCookie(httpRequest, httpResponse, response.getRefreshToken());
+        return ResponseEntity.ok(ApiResponse.ok("Signed in with Google", response));
+    }
+
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthResponse>> refresh(
             @RequestBody(required = false) RefreshTokenRequest body,

@@ -17,9 +17,11 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -61,8 +63,13 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         if (authHeader == null) {
             authHeader = accessor.getFirstNativeHeader("authorization");
         }
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            throw new MessageDeliveryException("Missing Bearer JWT token in STOMP CONNECT headers");
+        if (authHeader == null || authHeader.isBlank()) {
+            accessor.setUser(new UsernamePasswordAuthenticationToken(
+                    new GuestPrincipal(), null, List.of(new SimpleGrantedAuthority("ROLE_GUEST"))));
+            return;
+        }
+        if (!authHeader.startsWith("Bearer ")) {
+            throw new MessageDeliveryException("Invalid Bearer JWT token in STOMP CONNECT headers");
         }
         String token = authHeader.substring(7).trim();
         try {
@@ -76,7 +83,13 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     }
 
     private void authorizeSubscribe(StompHeaderAccessor accessor) {
-        UserPrincipal user = extractUser(accessor);
+        Object principalObj = extractPrincipalObject(accessor);
+        boolean isGuest = principalObj instanceof GuestPrincipal;
+        UserPrincipal user = principalObj instanceof UserPrincipal up ? up : null;
+        if (!isGuest && user == null) {
+            throw new MessageDeliveryException("Unauthenticated STOMP session");
+        }
+
         String dest = accessor.getDestination();
         if (dest == null) {
             throw new MessageDeliveryException("Subscription destination is required");
@@ -85,6 +98,9 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         if ("/user/queue/search-updates".equals(dest)
                 || "/user/queue/pickup-requests".equals(dest)
                 || "/user/queue/errors".equals(dest)) {
+            if (isGuest) {
+                throw new MessageDeliveryException("Guest sessions cannot subscribe to private user queues");
+            }
             return;
         }
 
@@ -93,7 +109,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
             UUID tripId = UUID.fromString(tripMatcher.group(1));
             Trip trip = tripRepository.findByIdWithDetails(tripId)
                     .orElseThrow(() -> new MessageDeliveryException("Trip not found"));
-            boolean isDriverOwner = trip.getDriver().getId().equals(user.getId());
+            boolean isDriverOwner = user != null && trip.getDriver().getId().equals(user.getId());
             if (!isDriverOwner && trip.getStatus() != TripStatus.ACTIVE) {
                 throw new MessageDeliveryException("Cannot subscribe to a non-active trip");
             }
@@ -104,7 +120,10 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     }
 
     private void authorizeSend(StompHeaderAccessor accessor) {
-        UserPrincipal user = extractUser(accessor);
+        Object principalObj = extractPrincipalObject(accessor);
+        if (!(principalObj instanceof UserPrincipal user)) {
+            throw new MessageDeliveryException("Guest sessions cannot send STOMP messages");
+        }
         String dest = accessor.getDestination();
         if (dest == null || !dest.startsWith("/app/")) {
             throw new MessageDeliveryException("Direct client publishing to broker destinations is forbidden");
@@ -139,12 +158,18 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         throw new MessageDeliveryException("Unknown or unauthorized STOMP application destination: " + dest);
     }
 
-    private UserPrincipal extractUser(StompHeaderAccessor accessor) {
+    private Object extractPrincipalObject(StompHeaderAccessor accessor) {
         Principal principal = accessor.getUser();
-        if (principal instanceof UsernamePasswordAuthenticationToken auth
-                && auth.getPrincipal() instanceof UserPrincipal userPrincipal) {
-            return userPrincipal;
+        if (principal instanceof UsernamePasswordAuthenticationToken auth) {
+            return auth.getPrincipal();
         }
         throw new MessageDeliveryException("Unauthenticated STOMP session");
+    }
+
+    public static final class GuestPrincipal implements Principal {
+        @Override
+        public String getName() {
+            return "guest";
+        }
     }
 }

@@ -2,13 +2,16 @@ import { History, Navigation, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { LoginRequiredCard } from '../../components/common/LoginRequiredCard';
 import { SkeletonCard } from '../../components/common/SkeletonCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { useAuth } from '../../hooks/useAuth';
 import { extractErrorMessage } from '../../services/api';
 import { passengerService } from '../../services/passengerService';
 import { formatTimestamp } from '../../utils/formatters';
 
 export function TrackingHistory() {
+  const { isAuthenticated } = useAuth();
   const [records, setRecords] = useState([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -18,6 +21,10 @@ export function TrackingHistory() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
+    if (!isAuthenticated) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -29,7 +36,7 @@ export function TrackingHistory() {
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, [page, isAuthenticated]);
 
   useEffect(() => {
     load();
@@ -49,11 +56,27 @@ export function TrackingHistory() {
     }
   };
 
+  if (!isAuthenticated) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-[#0F172A]">Tracking History</h1>
+          <p className="text-sm text-[#64748B]">Your past and active bus tracking sessions</p>
+        </div>
+        <LoginRequiredCard
+          icon={History}
+          title="Login to View Your Tracking History"
+          description="Save and revisit buses you track across devices by signing in. Live bus tracking is always free without an account."
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-[#0F172A]">Tracking History</h1>
-        <p className="text-sm text-[#64748B]">View buses you have tracked, resume active tracking, or remove old records.</p>
+        <p className="text-sm text-[#64748B]">Your past and active bus tracking sessions</p>
       </div>
 
       {error && <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-[#DC2626]">{error}</div>}

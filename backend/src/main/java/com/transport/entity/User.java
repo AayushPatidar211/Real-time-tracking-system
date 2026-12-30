@@ -1,5 +1,6 @@
 package com.transport.entity;
 
+import com.transport.enums.AuthProvider;
 import com.transport.enums.UserRole;
 import com.transport.enums.VerificationStatus;
 import jakarta.persistence.*;
@@ -27,10 +28,13 @@ public class User {
     @Column(name = "full_name", nullable = false, length = 120)
     private String fullName;
 
-    @Column(name = "mobile_number", nullable = false, length = 20)
+    @Column(name = "mobile_number", length = 20)
     private String mobileNumber;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(name = "email", length = 255)
+    private String email;
+
+    @Column(name = "password_hash", length = 255)
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
@@ -40,6 +44,21 @@ public class User {
     @Column(name = "mobile_verified", nullable = false)
     @Builder.Default
     private boolean mobileVerified = false;
+
+    @Column(name = "email_verified", nullable = false)
+    @Builder.Default
+    private boolean emailVerified = false;
+
+    @Column(name = "google_sub", length = 255)
+    private String googleSub;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auth_provider", nullable = false, length = 30)
+    @Builder.Default
+    private AuthProvider authProvider = AuthProvider.LOCAL;
+
+    @Column(name = "avatar_url", length = 512)
+    private String avatarUrl;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "verification_status", nullable = false, length = 40)

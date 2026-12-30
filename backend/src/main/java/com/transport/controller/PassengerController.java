@@ -32,8 +32,33 @@ public class PassengerController {
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody PassengerSearchRequest request
     ) {
-        List<AvailableBusResponse> buses = routeMatchingService.searchAvailableBuses(principal.getId(), request);
+        UUID passengerId = principal != null ? principal.getId() : null;
+        List<AvailableBusResponse> buses = routeMatchingService.searchAvailableBuses(passengerId, request);
         return ResponseEntity.ok(ApiResponse.ok("Bus search completed", buses));
+    }
+
+    @PostMapping("/public/live-tracking")
+    public ResponseEntity<ApiResponse<PassengerTrackingResponse>> getPublicLiveTracking(
+            @Valid @RequestBody StartPassengerTrackingRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Public live tracking snapshot retrieved",
+                trackingService.getPublicLiveTrackingSnapshot(request)));
+    }
+
+    @GetMapping("/public/trips/{tripId}")
+    public ResponseEntity<ApiResponse<PassengerTrackingResponse>> getPublicTripSnapshot(
+            @PathVariable UUID tripId,
+            @RequestParam(required = false) Double pickupLat,
+            @RequestParam(required = false) Double pickupLon,
+            @RequestParam(required = false) String pickupName,
+            @RequestParam(required = false) Double destLat,
+            @RequestParam(required = false) Double destLon,
+            @RequestParam(required = false) String destinationName
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                trackingService.getPublicTripSnapshot(
+                        tripId, pickupLat, pickupLon, pickupName, destLat, destLon, destinationName)));
     }
 
     @PostMapping("/tracking/start")
