@@ -7,7 +7,7 @@ export function ProtectedRoute({ allowedRole, allowGuest = false }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F8F9FB]">
         <div className="bg-white border border-[#E2E8F0] rounded-xl px-6 py-4 text-sm text-[#64748B]">
           Verifying session...
         </div>

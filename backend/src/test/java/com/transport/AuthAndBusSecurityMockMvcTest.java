@@ -159,10 +159,11 @@ class AuthAndBusSecurityMockMvcTest {
     }
 
     @Test
-    void shouldReturnNotImplementedForDisabledOtpEndpoints() throws Exception {
-        when(authService.isOtpEnabled()).thenReturn(false);
+    void shouldRejectRemovedOtpAndForgotPasswordEndpoints() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/otp/send"))
+                .andExpect(status().isUnauthorized());
+
         mockMvc.perform(post("/api/v1/auth/forgot-password"))
-                .andExpect(status().isNotImplemented())
-                .andExpect(jsonPath("$.code").value("OTP_DISABLED"));
+                .andExpect(status().isUnauthorized());
     }
 }

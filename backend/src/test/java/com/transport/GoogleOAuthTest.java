@@ -15,7 +15,6 @@ import com.transport.entity.RefreshSession;
 import com.transport.entity.User;
 import com.transport.enums.AuthProvider;
 import com.transport.enums.UserRole;
-import com.transport.enums.VerificationStatus;
 import com.transport.exception.BadRequestException;
 import com.transport.exception.ExternalServiceException;
 import com.transport.exception.UnauthorizedException;
@@ -153,7 +152,6 @@ class GoogleOAuthTest {
                 .passwordHash(encoder.encode("LocalPass@123"))
                 .role(UserRole.PASSENGER)
                 .authProvider(AuthProvider.LOCAL)
-                .verificationStatus(VerificationStatus.UNVERIFIED)
                 .createdAt(Instant.now())
                 .build();
 
@@ -198,7 +196,6 @@ class GoogleOAuthTest {
                 .passwordHash(null)
                 .authProvider(AuthProvider.GOOGLE)
                 .role(UserRole.DRIVER)
-                .verificationStatus(VerificationStatus.UNVERIFIED)
                 .build();
 
         when(userRepo.findById(userId)).thenReturn(Optional.of(googleOnly));
@@ -314,7 +311,6 @@ class GoogleOAuthTest {
                             .authProvider(AuthProvider.GOOGLE)
                             .hasPassword(false)
                             .role(UserRole.PASSENGER)
-                            .verificationStatus(VerificationStatus.UNVERIFIED)
                             .build())
                     .build();
 

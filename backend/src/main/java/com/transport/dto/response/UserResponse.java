@@ -2,7 +2,6 @@ package com.transport.dto.response;
 
 import com.transport.enums.AuthProvider;
 import com.transport.enums.UserRole;
-import com.transport.enums.VerificationStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,7 +24,5 @@ public class UserResponse {
     private String avatarUrl;
     private boolean hasPassword;
     private UserRole role;
-    private boolean mobileVerified;
-    private VerificationStatus verificationStatus;
     private Instant createdAt;
 }

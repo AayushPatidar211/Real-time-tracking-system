@@ -49,7 +49,7 @@ export function AddBus() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4">
         <div className="flex items-center gap-3 pb-3 border-b border-[#E2E8F0]">
-          <div className="w-10 h-10 rounded-lg bg-[#EAF2FF] text-[#1677FF] flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#D97706] flex items-center justify-center">
             <BusFront className="w-5 h-5" />
           </div>
           <div>
@@ -77,7 +77,7 @@ export function AddBus() {
             type="text"
             placeholder="Malwa Express AC"
             {...register('busName')}
-            className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+            className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
           />
           {errors.busName && <p className="text-xs text-[#DC2626] mt-1">{errors.busName.message}</p>}
         </div>
@@ -91,7 +91,7 @@ export function AddBus() {
             type="text"
             placeholder="MP09AB1234"
             {...register('registrationNumber')}
-            className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm uppercase focus:border-[#1677FF] focus:outline-none"
+            className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm uppercase focus:border-[#F5A623] focus:outline-none"
           />
           {errors.registrationNumber && (
             <p className="text-xs text-[#DC2626] mt-1">{errors.registrationNumber.message}</p>
@@ -106,7 +106,7 @@ export function AddBus() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-6 h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+            className="px-6 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
           >
             {isSubmitting ? 'Saving Bus...' : 'Save Bus'}
           </button>

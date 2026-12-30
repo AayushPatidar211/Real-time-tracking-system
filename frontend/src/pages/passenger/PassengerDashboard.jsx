@@ -114,7 +114,7 @@ export function PassengerDashboard() {
           className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-5"
         >
           <div className="flex items-center gap-2.5">
-            <Search className="w-5 h-5 text-[#1677FF]" />
+            <Search className="w-5 h-5 text-[#D97706]" />
             <h2 className="text-lg font-semibold text-[#0F172A]">Find Your Bus</h2>
           </div>
 
@@ -134,7 +134,7 @@ export function PassengerDashboard() {
                 type="button"
                 onClick={handleUseCurrentLocation}
                 disabled={locating}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EAF2FF] text-[#1677FF] text-xs font-semibold hover:bg-blue-100 disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-[#D97706] text-xs font-semibold hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
               >
                 <Crosshair className="w-3.5 h-3.5" />
                 {locating ? 'Detecting GPS...' : 'Use Current Location'}
@@ -142,7 +142,7 @@ export function PassengerDashboard() {
               <button
                 type="button"
                 onClick={() => setPickerMode(pickerMode === 'pickup' ? null : 'pickup')}
-                className="text-xs font-semibold text-[#64748B] hover:text-[#1677FF] cursor-pointer"
+                className="text-xs font-semibold text-[#64748B] hover:text-[#D97706] cursor-pointer"
               >
                 {pickerMode === 'pickup' ? 'Close map picker' : 'Select pickup on map'}
               </button>
@@ -163,7 +163,7 @@ export function PassengerDashboard() {
             <button
               type="button"
               onClick={() => setPickerMode(pickerMode === 'destination' ? null : 'destination')}
-              className="text-xs font-semibold text-[#64748B] hover:text-[#1677FF] cursor-pointer"
+              className="text-xs font-semibold text-[#64748B] hover:text-[#D97706] cursor-pointer"
             >
               {pickerMode === 'destination' ? 'Close map picker' : 'Select destination on map'}
             </button>
@@ -173,7 +173,7 @@ export function PassengerDashboard() {
 
           <button
             type="submit"
-            className="w-full h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <Search className="w-4 h-4" />
             Search Buses
@@ -191,7 +191,7 @@ export function PassengerDashboard() {
                 <button
                   type="button"
                   onClick={() => setPickerMode(null)}
-                  className="text-xs font-semibold text-[#1677FF] cursor-pointer"
+                  className="text-xs font-semibold text-[#D97706] cursor-pointer"
                 >
                   Done
                 </button>
@@ -207,7 +207,7 @@ export function PassengerDashboard() {
             </>
           ) : (
             <div className="space-y-3">
-              <div className="w-10 h-10 rounded-lg bg-[#EAF2FF] text-[#1677FF] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#D97706] flex items-center justify-center">
                 <MapPin className="w-5 h-5" />
               </div>
               <h3 className="text-base font-semibold text-[#0F172A]">Intermediate &amp; Roadside Matching</h3>
@@ -218,7 +218,7 @@ export function PassengerDashboard() {
               </p>
               <Link
                 to="/passenger/live-tracking"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1677FF] hover:underline pt-1"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D97706] hover:underline pt-1"
               >
                 <Navigation className="w-3.5 h-3.5" />
                 Open Active Live Tracking
@@ -233,7 +233,7 @@ export function PassengerDashboard() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-[#0F172A]">Recent Tracking History</h2>
           {isAuthenticated ? (
-            <Link to="/passenger/history" className="text-sm font-semibold text-[#1677FF] hover:underline">
+            <Link to="/passenger/history" className="text-sm font-semibold text-[#D97706] hover:underline">
               View All
             </Link>
           ) : (
@@ -255,7 +255,7 @@ export function PassengerDashboard() {
             {guestActiveTracking?.tripId && (
               <Link
                 to={`/passenger/live-tracking?tripId=${guestActiveTracking.tripId}`}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1677FF] hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D97706] hover:underline"
               >
                 Resume Current Live Tracking <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -280,7 +280,7 @@ export function PassengerDashboard() {
                   {item.tripStatus === 'ACTIVE' && (
                     <Link
                       to={`/passenger/live-tracking?trackingId=${item.trackingId}`}
-                      className="text-xs font-semibold text-[#1677FF] inline-flex items-center gap-1 hover:underline"
+                      className="text-xs font-semibold text-[#D97706] inline-flex items-center gap-1 hover:underline"
                     >
                       Open <ArrowRight className="w-3.5 h-3.5" />
                     </Link>

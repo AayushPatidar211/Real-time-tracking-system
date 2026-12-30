@@ -273,7 +273,7 @@ export function LiveTracking() {
         <p className="text-sm text-[#64748B]">Search for approaching buses to open a live tracking session.</p>
         <Link
           to="/passenger/dashboard"
-          className="inline-flex items-center justify-center px-5 h-11 rounded-lg bg-[#1677FF] text-white text-sm font-semibold"
+          className="inline-flex items-center justify-center px-5 h-11 rounded-lg bg-[#F5A623] text-white text-sm font-semibold"
         >
           Search Buses
         </Link>
@@ -313,7 +313,7 @@ export function LiveTracking() {
             state={{ tracking }}
             className="px-4 h-11 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] inline-flex items-center gap-2"
           >
-            <ListChecks className="w-4 h-4 text-[#1677FF]" />
+            <ListChecks className="w-4 h-4 text-[#D97706]" />
             Route Progress
           </Link>
           {!tripEnded && (
@@ -345,7 +345,7 @@ export function LiveTracking() {
           </div>
           <Link
             to="/passenger/dashboard"
-            className="px-4 h-10 rounded-lg bg-[#1677FF] text-white text-xs font-semibold inline-flex items-center"
+            className="px-4 h-10 rounded-lg bg-[#F5A623] text-white text-xs font-semibold inline-flex items-center"
           >
             Search Buses Again
           </Link>
@@ -424,7 +424,7 @@ export function LiveTracking() {
               {tracking.eta?.reason && <p className="text-xs text-amber-700 mt-1">{tracking.eta.reason}</p>}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs bg-[#F5F7FA] rounded-lg p-3.5">
+            <div className="grid grid-cols-2 gap-3 text-xs bg-[#F8F9FB] rounded-lg p-3.5">
               <div>
                 <p className="text-[#64748B]">Remaining Distance</p>
                 <p className="font-semibold text-[#0F172A] mt-0.5">
@@ -463,7 +463,7 @@ export function LiveTracking() {
                   <button
                     type="button"
                     onClick={() => setPickupModalOpen(true)}
-                    className="w-full h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Bell className="w-4 h-4" />
                     Request Pickup
@@ -487,14 +487,14 @@ export function LiveTracking() {
                   onClick={handleLoadWalkingRoute}
                   className="w-full h-10 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] hover:bg-slate-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Footprints className="w-4 h-4 text-[#1677FF]" />
+                  <Footprints className="w-4 h-4 text-[#D97706]" />
                   Check Walking Distance to Stop
                 </button>
               </div>
             )}
 
             {walkingInfo && (
-              <div className="text-xs bg-[#EAF2FF] text-[#0F172A] rounded-lg p-3">
+              <div className="text-xs bg-amber-50 text-[#0F172A] rounded-lg p-3">
                 Walking distance: <strong>{formatDistance(walkingInfo.distanceMeters)}</strong> (~
                 {Math.max(1, Math.round((walkingInfo.estimatedDurationSeconds || 60) / 60))} min walk)
               </div>
@@ -536,7 +536,7 @@ export function LiveTracking() {
                 placeholder="Near petrol pump, blue shirt"
                 value={pickupNote}
                 onChange={(e) => setPickupNote(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+                className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
               />
             </div>
             <div className="flex justify-end gap-3">
@@ -550,7 +550,7 @@ export function LiveTracking() {
               <button
                 type="submit"
                 disabled={busy}
-                className="px-5 h-10 rounded-lg bg-[#1677FF] text-white text-sm font-semibold cursor-pointer"
+                className="px-5 h-10 rounded-lg bg-[#F5A623] text-white text-sm font-semibold cursor-pointer"
               >
                 {busy ? 'Sending...' : 'Send Request'}
               </button>

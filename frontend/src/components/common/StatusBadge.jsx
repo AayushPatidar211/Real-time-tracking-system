@@ -1,6 +1,6 @@
 const STYLES = {
   LIVE: 'bg-emerald-50 text-[#16A34A] border-emerald-200',
-  ACTIVE: 'bg-[#EAF2FF] text-[#1677FF] border-blue-200',
+  ACTIVE: 'bg-amber-50 text-[#D97706] border-amber-200',
   ON_ROUTE: 'bg-emerald-50 text-[#16A34A] border-emerald-200',
   ACKNOWLEDGED: 'bg-emerald-50 text-[#16A34A] border-emerald-200',
   ELIGIBLE: 'bg-emerald-50 text-[#16A34A] border-emerald-200',
@@ -19,10 +19,9 @@ const STYLES = {
   EXPIRED: 'bg-slate-100 text-slate-600 border-slate-200',
   BUS_TRIP_ENDED: 'bg-slate-100 text-slate-700 border-slate-200',
   TRACKING_UNAVAILABLE: 'bg-red-50 text-[#DC2626] border-red-200',
-  TRACKING: 'bg-[#EAF2FF] text-[#1677FF] border-blue-200',
+  TRACKING: 'bg-amber-50 text-[#D97706] border-amber-200',
   UNVERIFIED: 'bg-slate-100 text-slate-600 border-slate-200',
   OWNERSHIP_UNVERIFIED: 'bg-amber-50 text-amber-700 border-amber-200',
-  MOBILE_VERIFIED: 'bg-emerald-50 text-[#16A34A] border-emerald-200',
 };
 
 const LABELS = {

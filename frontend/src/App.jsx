@@ -1,6 +1,7 @@
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
 import { LocationProvider } from './context/LocationContext';
 import { WebSocketProvider } from './context/WebSocketContext';
@@ -47,7 +48,7 @@ const TrackingHistory = lazy(() =>
 
 function RouteFallback() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] text-sm text-[#64748B]">
+    <div className="min-h-screen flex items-center justify-center bg-[#F8F9FB] text-sm text-[#64748B]">
       Loading...
     </div>
   );
@@ -56,8 +57,9 @@ function RouteFallback() {
 export default function App() {
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
   const content = (
-    <BrowserRouter>
-      <AuthProvider>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
         <LocationProvider>
           <WebSocketProvider>
             <Suspense fallback={<RouteFallback />}>
@@ -105,8 +107,9 @@ export default function App() {
             </Suspense>
           </WebSocketProvider>
         </LocationProvider>
-      </AuthProvider>
-    </BrowserRouter>
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 
   if (googleClientId && !googleClientId.startsWith('YOUR_')) {

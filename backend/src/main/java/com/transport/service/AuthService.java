@@ -11,7 +11,6 @@ import com.transport.dto.response.UserResponse;
 import com.transport.entity.RefreshSession;
 import com.transport.entity.User;
 import com.transport.enums.AuthProvider;
-import com.transport.enums.VerificationStatus;
 import com.transport.exception.BadRequestException;
 import com.transport.exception.ConflictException;
 import com.transport.exception.ResourceNotFoundException;
@@ -56,8 +55,6 @@ public class AuthService {
                 .mobileNumber(normalizedMobile)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .role(request.getRole())
-                .mobileVerified(false)
-                .verificationStatus(VerificationStatus.UNVERIFIED)
                 .build();
         user = userRepository.save(user);
 
@@ -118,8 +115,6 @@ public class AuthService {
                     .avatarUrl(info.pictureUrl())
                     .authProvider(AuthProvider.GOOGLE)
                     .role(request.getRole())
-                    .mobileVerified(false)
-                    .verificationStatus(VerificationStatus.UNVERIFIED)
                     .build();
             user = userRepository.save(user);
         }
@@ -188,8 +183,6 @@ public class AuthService {
                             "DUPLICATE_ACCOUNT");
                 }
                 user.setMobileNumber(normalizedMobile);
-                user.setMobileVerified(false);
-                user.setVerificationStatus(VerificationStatus.UNVERIFIED);
             }
         }
         user = userRepository.save(user);
@@ -212,10 +205,6 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
         refreshSessionRepository.revokeAllActiveByUserId(userId, Instant.now());
-    }
-
-    public boolean isOtpEnabled() {
-        return appProperties.getOtp().isEnabled();
     }
 
     private AuthResponse issueTokens(User user) {
@@ -249,8 +238,6 @@ public class AuthService {
                 .avatarUrl(user.getAvatarUrl())
                 .hasPassword(user.getPasswordHash() != null)
                 .role(user.getRole())
-                .mobileVerified(user.isMobileVerified())
-                .verificationStatus(user.getVerificationStatus())
                 .createdAt(user.getCreatedAt())
                 .build();
     }

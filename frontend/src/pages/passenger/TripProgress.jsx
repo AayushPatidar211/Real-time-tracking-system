@@ -77,7 +77,7 @@ export function TripProgress() {
     return (
       <div className="bg-white border border-[#E2E8F0] rounded-xl p-8 text-center space-y-3">
         <p className="text-sm text-[#64748B]">{error || 'No active tracking session found.'}</p>
-        <Link to="/passenger/dashboard" className="text-sm font-semibold text-[#1677FF] hover:underline">
+        <Link to="/passenger/dashboard" className="text-sm font-semibold text-[#D97706] hover:underline">
           Search Buses
         </Link>
       </div>
@@ -120,7 +120,7 @@ export function TripProgress() {
           <Link
             to={`/passenger/live-tracking${tracking.trackingId ? `?trackingId=${tracking.trackingId}` : `?tripId=${tracking.tripId}`}`}
             state={{ tracking }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1677FF] hover:underline mb-2"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D97706] hover:underline mb-2"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to Live Map
@@ -146,7 +146,7 @@ export function TripProgress() {
               <li key={idx} className="ml-6 relative">
                 <span
                   className={`absolute -left-[33px] top-0.5 w-4 h-4 rounded-full flex items-center justify-center bg-white ${
-                    passed ? 'text-[#16A34A]' : item.kind === 'PICKUP' ? 'text-[#1677FF]' : 'text-[#94A3B8]'
+                    passed ? 'text-[#16A34A]' : item.kind === 'PICKUP' ? 'text-[#D97706]' : 'text-[#94A3B8]'
                   }`}
                 >
                   {passed ? (
@@ -161,7 +161,7 @@ export function TripProgress() {
                   <p className="text-sm font-semibold text-[#0F172A]">{item.label}</p>
                   <span className="text-xs text-[#64748B]">{formatDistance(item.progress)}</span>
                 </div>
-                {item.etaText && <p className="text-xs text-[#1677FF] mt-0.5">{item.etaText}</p>}
+                {item.etaText && <p className="text-xs text-[#D97706] mt-0.5">{item.etaText}</p>}
               </li>
             );
           })}

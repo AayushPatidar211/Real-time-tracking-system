@@ -1,11 +1,155 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+@theme {
+  --animate-hero-fade-up: hero-fade-up 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-hero-fade-down: hero-fade-down 550ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-step-swap: step-swap 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-float-soft: float-soft 3.5s ease-in-out infinite;
+  --animate-route-flow: route-flow 1.8s linear infinite;
+  --animate-bus-glide: bus-glide 5.5s ease-in-out infinite;
+  --animate-progress-sync: progress-sync 5.5s ease-in-out infinite;
+  --animate-halo-pulse: halo-pulse 4s ease-in-out infinite;
+  --animate-letter-reveal: letter-reveal 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes hero-fade-up {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 26px, 0) scale(0.985);
+    }
+
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes hero-fade-down {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, -12px, 0);
+    }
+
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes step-swap {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 12px, 0) scale(0.98);
+    }
+
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes float-soft {
+
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+    }
+
+    50% {
+      transform: translate3d(0, -7px, 0);
+    }
+  }
+
+  @keyframes route-flow {
+    0% {
+      stroke-dashoffset: 36;
+    }
+
+    100% {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes bus-glide {
+
+    0%,
+    8% {
+      left: 20%;
+      top: 78%;
+    }
+
+    44%,
+    56% {
+      left: 49.17%;
+      top: 48%;
+    }
+
+    92%,
+    100% {
+      left: 82%;
+      top: 16.5%;
+    }
+  }
+
+  @keyframes progress-sync {
+
+    0%,
+    8% {
+      width: 18%;
+    }
+
+    44%,
+    56% {
+      width: 55%;
+    }
+
+    92%,
+    100% {
+      width: 92%;
+    }
+  }
+
+  @keyframes halo-pulse {
+
+    0%,
+    100% {
+      opacity: 0.45;
+      transform: scale(0.97);
+    }
+
+    50% {
+      opacity: 0.8;
+      transform: scale(1.04);
+    }
+  }
+
+  @keyframes letter-reveal {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 0.55em, 0) scale(0.95);
+      filter: blur(10px);
+    }
+
+    55% {
+      opacity: 1;
+      filter: blur(2px);
+    }
+
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      filter: none;
+    }
+  }
+}
+
 @layer base {
-  html, body {
+
+  html,
+  body {
     font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #F5F7FA;
-    color: #0F172A;
+    background-color: #F8F9FB;
+    color: #111827;
   }
 
   button:focus-visible,
@@ -13,7 +157,7 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #1677FF;
+    outline: 2px solid #F5A623;
     outline-offset: 2px;
   }
 }
@@ -32,10 +176,33 @@
   max-height: none !important;
 }
 
+.letter-reveal-pending {
+  opacity: 0;
+  transform: translate3d(0, 0.55em, 0) scale(0.95);
+  filter: blur(10px);
+}
+
+.animate-letter-reveal {
+  animation-name: letter-reveal;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+  will-change: transform, opacity, filter;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .letter-reveal-pending,
+  .animate-letter-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
   }
 }

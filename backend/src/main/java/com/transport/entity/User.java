@@ -2,7 +2,6 @@ package com.transport.entity;
 
 import com.transport.enums.AuthProvider;
 import com.transport.enums.UserRole;
-import com.transport.enums.VerificationStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -41,10 +40,6 @@ public class User {
     @Column(nullable = false, length = 20)
     private UserRole role;
 
-    @Column(name = "mobile_verified", nullable = false)
-    @Builder.Default
-    private boolean mobileVerified = false;
-
     @Column(name = "email_verified", nullable = false)
     @Builder.Default
     private boolean emailVerified = false;
@@ -59,11 +54,6 @@ public class User {
 
     @Column(name = "avatar_url", length = 512)
     private String avatarUrl;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "verification_status", nullable = false, length = 40)
-    @Builder.Default
-    private VerificationStatus verificationStatus = VerificationStatus.UNVERIFIED;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

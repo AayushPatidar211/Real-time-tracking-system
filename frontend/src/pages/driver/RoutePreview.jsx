@@ -87,7 +87,7 @@ export function RoutePreview() {
                     onClick={() => setSelectedIdx(idx)}
                     className={`w-full text-left p-3 rounded-lg border text-xs cursor-pointer ${
                       idx === selectedIdx
-                        ? 'border-[#1677FF] bg-[#EAF2FF] text-[#0F172A]'
+                        ? 'border-[#F5A623] bg-amber-50 text-[#0F172A]'
                         : 'border-[#E2E8F0] hover:bg-slate-50'
                     }`}
                   >
@@ -101,7 +101,7 @@ export function RoutePreview() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3 bg-[#F5F7FA] rounded-lg p-3.5 text-sm">
+          <div className="grid grid-cols-2 gap-3 bg-[#F8F9FB] rounded-lg p-3.5 text-sm">
             <div>
               <p className="text-xs text-[#64748B]">Total Distance</p>
               <p className="font-semibold text-[#0F172A]">{formatDistance(selectedOption.distanceMeters)}</p>
@@ -137,7 +137,7 @@ export function RoutePreview() {
               type="button"
               disabled={saving}
               onClick={handleConfirmAndSave}
-              className="w-full h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              className="w-full h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               {saving ? 'Confirming Route...' : 'Confirm Route'}

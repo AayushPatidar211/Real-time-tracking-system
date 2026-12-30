@@ -199,7 +199,7 @@ export function ActiveTrip() {
         </p>
         <Link
           to="/driver/dashboard"
-          className="inline-flex items-center justify-center px-5 h-11 rounded-lg bg-[#1677FF] text-white text-sm font-semibold"
+          className="inline-flex items-center justify-center px-5 h-11 rounded-lg bg-[#F5A623] text-white text-sm font-semibold"
         >
           Go to Dashboard
         </Link>
@@ -292,25 +292,25 @@ export function ActiveTrip() {
             <h2 className="text-base font-semibold text-[#0F172A]">Live Trip Telemetry</h2>
 
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div className="bg-[#F5F7FA] p-3 rounded-lg">
+              <div className="bg-[#F8F9FB] p-3 rounded-lg">
                 <p className="text-xs text-[#64748B] flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5" /> Duration
                 </p>
                 <p className="font-semibold text-[#0F172A] mt-0.5">{durationLabel}</p>
               </div>
-              <div className="bg-[#F5F7FA] p-3 rounded-lg">
+              <div className="bg-[#F8F9FB] p-3 rounded-lg">
                 <p className="text-xs text-[#64748B] flex items-center gap-1">
                   <Gauge className="w-3.5 h-3.5" /> Speed
                 </p>
                 <p className="font-semibold text-[#0F172A] mt-0.5">{formatSpeed(activeTrip.latestSpeed)}</p>
               </div>
-              <div className="bg-[#F5F7FA] p-3 rounded-lg">
+              <div className="bg-[#F8F9FB] p-3 rounded-lg">
                 <p className="text-xs text-[#64748B]">GPS Accuracy</p>
                 <p className="font-semibold text-[#0F172A] mt-0.5">
                   {activeTrip.latestAccuracy != null ? `~${Math.round(activeTrip.latestAccuracy)} m` : '—'}
                 </p>
               </div>
-              <div className="bg-[#F5F7FA] p-3 rounded-lg">
+              <div className="bg-[#F8F9FB] p-3 rounded-lg">
                 <p className="text-xs text-[#64748B] flex items-center gap-1">
                   <Wifi className="w-3.5 h-3.5" /> Stream
                 </p>
@@ -392,7 +392,7 @@ export function ActiveTrip() {
                 placeholder="e.g., Mechanical breakdown near Dewas bypass"
                 value={interruptReason}
                 onChange={(e) => setInterruptReason(e.target.value)}
-                className="w-full p-3 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+                className="w-full p-3 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
               />
             </div>
             <div className="flex justify-end gap-3">

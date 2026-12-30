@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { AnimatedHeadingH3 } from '../components/common/AnimatedHeadingH3';
+import { AnimatedStepper, Step } from '../components/common/AnimatedStepper';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { AuthContext } from '../context/AuthContext';
 import { LandingPage } from '../pages/LandingPage';
@@ -34,7 +36,7 @@ describe('Geo & formatting utilities', () => {
 });
 
 describe('UI Components', () => {
-  it('renders LandingPage with Driver and Passenger entry points and no admin UI', () => {
+  it('renders LandingPage matching YATRIO design with passenger & driver CTAs and interactive stepper', async () => {
     render(
       <MemoryRouter>
         <AuthContext.Provider value={{ user: null, isAuthenticated: false }}>
@@ -43,10 +45,69 @@ describe('UI Components', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getAllByText(/Real-Time Public Transport Tracking System/i).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: /Continue as Passenger/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Continue as Driver/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /The Smarter Way to Travel by Local Bus/i })
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Find My Bus/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /Driver Portal/i }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 3, name: /Real-Time GPS & Road ETAs/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Route Preview/i }));
+    expect(
+      await screen.findByRole('heading', { level: 3, name: /Confirmed Road Routes & Pickup Policies/i })
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Admin/i)).not.toBeInTheDocument();
+  });
+
+  it('transitions AnimatedStepper steps forward, backward, and fires completion callback', async () => {
+    const onStepChange = vi.fn();
+    const onFinalStepCompleted = vi.fn();
+
+    render(
+      <AnimatedStepper
+        initialStep={1}
+        nextButtonText="Continue"
+        completeButtonText="Finish"
+        onStepChange={onStepChange}
+        onFinalStepCompleted={onFinalStepCompleted}
+      >
+        <Step title="First Step" label="One">
+          <p>First step body</p>
+        </Step>
+        <Step title="Second Step" label="Two">
+          <p>Second step body</p>
+        </Step>
+      </AnimatedStepper>
+    );
+
+    expect(screen.getByText('First step body')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
+
+    expect(await screen.findByText('Second step body')).toBeInTheDocument();
+    expect(onStepChange).toHaveBeenCalledWith(2);
+
+    fireEvent.click(screen.getByRole('button', { name: /Finish/i }));
+    expect(onFinalStepCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders AnimatedHeadingH3 with Tailwind classes and staggered per-letter reveal animations', () => {
+    const { container } = render(
+      <AnimatedHeadingH3
+        text="Live ETA"
+        triggerOnView={false}
+        staggerMs={25}
+        delayMs={10}
+        className="text-amber-500"
+      />
+    );
+
+    const heading = screen.getByRole('heading', { level: 3, name: 'Live ETA' });
+    expect(heading).toHaveClass('tracking-tight', 'transition-colors', 'text-amber-500');
+
+    const letterSpans = container.querySelectorAll('.animate-letter-reveal');
+    expect(letterSpans).toHaveLength(7);
+    expect(letterSpans[0]).toHaveStyle({ animationDelay: '10ms' });
+    expect(letterSpans[1]).toHaveStyle({ animationDelay: '35ms' });
   });
 
   it('renders StatusBadge labels clearly', () => {

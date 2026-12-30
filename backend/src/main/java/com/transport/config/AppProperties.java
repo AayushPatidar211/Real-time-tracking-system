@@ -16,7 +16,6 @@ public class AppProperties {
     private String frontendUrl = "http://localhost:5173";
     private List<String> corsAllowedOrigins = List.of("http://localhost:5173");
     private Jwt jwt = new Jwt();
-    private Otp otp = new Otp();
     private Tracking tracking = new Tracking();
     private Eta eta = new Eta();
     private Swagger swagger = new Swagger();
@@ -28,15 +27,6 @@ public class AppProperties {
         private String secret;
         private long accessExpirationMs = 900_000L;
         private long refreshExpirationMs = 604_800_000L;
-    }
-
-    @Getter
-    @Setter
-    public static class Otp {
-        private boolean enabled = false;
-        private int expirationSeconds = 300;
-        private int resendCooldownSeconds = 60;
-        private int maxAttempts = 5;
     }
 
     @Getter

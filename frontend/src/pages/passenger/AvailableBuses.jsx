@@ -124,7 +124,7 @@ export function AvailableBuses() {
           <Link
             to="/passenger/dashboard"
             state={{ pickup: searchParams.pickup, destination: searchParams.destination }}
-            className="px-4 h-10 rounded-lg bg-[#EAF2FF] text-[#1677FF] text-xs font-semibold inline-flex items-center"
+            className="px-4 h-10 rounded-lg bg-amber-50 text-[#D97706] text-xs font-semibold inline-flex items-center"
           >
             Change Locations
           </Link>
@@ -160,7 +160,7 @@ export function AvailableBuses() {
           <Link
             to="/passenger/dashboard"
             state={{ pickup: searchParams.pickup, destination: searchParams.destination }}
-            className="inline-flex items-center justify-center px-5 h-11 rounded-lg bg-[#1677FF] text-white text-sm font-semibold"
+            className="inline-flex items-center justify-center px-5 h-11 rounded-lg bg-[#F5A623] text-white text-sm font-semibold"
           >
             Modify Search
           </Link>
@@ -176,7 +176,7 @@ export function AvailableBuses() {
               <div key={bus.tripId} className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-[#EAF2FF] text-[#1677FF] flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#D97706] flex items-center justify-center shrink-0">
                       <BusFront className="w-5 h-5" />
                     </div>
                     <div>
@@ -193,7 +193,7 @@ export function AvailableBuses() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#F5F7FA] rounded-lg p-3.5 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#F8F9FB] rounded-lg p-3.5 text-xs">
                   <div>
                     <p className="text-[#64748B] flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" /> Approx. ETA
@@ -232,7 +232,7 @@ export function AvailableBuses() {
                   type="button"
                   disabled={startingTripId === bus.tripId}
                   onClick={() => handleTrackLive(bus)}
-                  className="w-full h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  className="w-full h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
                 >
                   <Navigation className="w-4 h-4" />
                   {startingTripId === bus.tripId ? 'Opening Live Map...' : 'Track Live'}

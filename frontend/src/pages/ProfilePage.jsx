@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, Mail, ShieldAlert, User } from 'lucide-react';
+import { CheckCircle2, Mail, User } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -126,7 +126,7 @@ export function ProfilePage() {
                 className="w-12 h-12 rounded-full object-cover border border-[#E2E8F0]"
               />
             ) : (
-              <div className="w-12 h-12 rounded-full bg-[#EAF2FF] text-[#1677FF] font-semibold flex items-center justify-center text-base">
+              <div className="w-12 h-12 rounded-full bg-amber-50 text-[#D97706] font-semibold flex items-center justify-center text-base">
                 {getInitials(user?.fullName)}
               </div>
             )}
@@ -146,22 +146,13 @@ export function ProfilePage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={user?.role} />
-            <StatusBadge status={user?.verificationStatus || 'UNVERIFIED'} />
             {isGoogleConnected && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#EAF2FF] text-[#1677FF] border border-blue-200">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-[#D97706] border border-amber-200">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Connected with Google
               </span>
             )}
           </div>
-        </div>
-
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 flex items-start gap-2">
-          <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <span>
-            Mobile verification is currently disabled (<code>OTP_ENABLED=false</code>). Account status remains{' '}
-            <strong>Unverified</strong> until verified via an SMS provider.
-          </span>
         </div>
 
         <form onSubmit={profileForm.handleSubmit(onSaveProfile)} className="space-y-4">
@@ -173,7 +164,7 @@ export function ProfilePage() {
               id="fullName"
               type="text"
               {...profileForm.register('fullName')}
-              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
             />
             {profileForm.formState.errors.fullName && (
               <p className="text-xs text-[#DC2626] mt-1">{profileForm.formState.errors.fullName.message}</p>
@@ -189,7 +180,7 @@ export function ProfilePage() {
               type="tel"
               placeholder="9876543210"
               {...profileForm.register('mobileNumber')}
-              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
             />
             {profileForm.formState.errors.mobileNumber && (
               <p className="text-xs text-[#DC2626] mt-1">{profileForm.formState.errors.mobileNumber.message}</p>
@@ -202,7 +193,7 @@ export function ProfilePage() {
           <button
             type="submit"
             disabled={profileForm.formState.isSubmitting}
-            className="px-5 h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+            className="px-5 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
           >
             {profileForm.formState.isSubmitting ? 'Saving...' : 'Save Profile'}
           </button>
@@ -221,7 +212,7 @@ export function ProfilePage() {
                 id="currentPassword"
                 type="password"
                 {...passwordForm.register('currentPassword')}
-                className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+                className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
               />
               {passwordForm.formState.errors.currentPassword && (
                 <p className="text-xs text-[#DC2626] mt-1">{passwordForm.formState.errors.currentPassword.message}</p>
@@ -237,7 +228,7 @@ export function ProfilePage() {
                   id="newPassword"
                   type="password"
                   {...passwordForm.register('newPassword')}
-                  className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+                  className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
                 />
                 {passwordForm.formState.errors.newPassword && (
                   <p className="text-xs text-[#DC2626] mt-1">{passwordForm.formState.errors.newPassword.message}</p>
@@ -252,7 +243,7 @@ export function ProfilePage() {
                   id="confirmPassword"
                   type="password"
                   {...passwordForm.register('confirmPassword')}
-                  className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+                  className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
                 />
                 {passwordForm.formState.errors.confirmPassword && (
                   <p className="text-xs text-[#DC2626] mt-1">{passwordForm.formState.errors.confirmPassword.message}</p>
@@ -267,7 +258,7 @@ export function ProfilePage() {
               <button
                 type="submit"
                 disabled={passwordForm.formState.isSubmitting}
-                className="px-5 h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                className="px-5 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
               >
                 {passwordForm.formState.isSubmitting ? 'Updating...' : 'Update Password'}
               </button>
@@ -285,7 +276,7 @@ export function ProfilePage() {
           </form>
         ) : (
           <div className="space-y-4">
-            <div className="p-3.5 rounded-lg bg-[#F5F7FA] border border-[#E2E8F0] text-sm text-[#64748B]">
+            <div className="p-3.5 rounded-lg bg-[#F8F9FB] border border-[#E2E8F0] text-sm text-[#64748B]">
               This account is authenticated using <strong>Google Sign-In</strong> and does not use a local password.
             </div>
             <button

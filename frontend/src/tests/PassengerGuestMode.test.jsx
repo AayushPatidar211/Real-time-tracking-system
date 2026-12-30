@@ -34,7 +34,7 @@ function renderGuestRoutes(initialEntry) {
 
   const wsValue = {
     connected: true,
-    subscribe: vi.fn(() => () => {}),
+    subscribe: vi.fn(() => () => { }),
     publish: vi.fn(),
     reconnect: vi.fn(),
   };
@@ -111,5 +111,18 @@ describe('Passenger Guest-First Mode & Login Gates', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Login \/ Sign Up/i }));
     expect(screen.getByTestId('login-spy')).toHaveAttribute('data-from', '/passenger/profile');
+  });
+
+  it('renders white collapsible sidebar with top YATRIO header and active amber pill', () => {
+    const { container } = renderGuestRoutes('/passenger/dashboard');
+    const aside = container.querySelector('aside');
+
+    expect(aside).toHaveClass('bg-white', 'w-60');
+    expect(screen.getAllByText('YATRIO').length).toBeGreaterThan(0);
+
+    const toggleBtn = screen.getByRole('button', { name: /Collapse Sidebar/i });
+    fireEvent.click(toggleBtn);
+    expect(aside).toHaveClass('lg:w-20');
+    expect(screen.getByRole('button', { name: /Expand Sidebar/i })).toBeInTheDocument();
   });
 });

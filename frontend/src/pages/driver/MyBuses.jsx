@@ -73,7 +73,7 @@ export function MyBuses() {
         </div>
         <Link
           to="/driver/buses/new"
-          className="inline-flex items-center gap-2 px-4 h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold"
+          className="inline-flex items-center gap-2 px-4 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold"
         >
           <Plus className="w-4 h-4" />
           Add Bus
@@ -85,7 +85,7 @@ export function MyBuses() {
       )}
 
       {editingBus && (
-        <form onSubmit={handleSaveEdit} className="bg-white border border-[#1677FF] rounded-xl p-5 space-y-4">
+        <form onSubmit={handleSaveEdit} className="bg-white border border-[#F5A623] rounded-xl p-5 space-y-4">
           <h2 className="text-base font-semibold text-[#0F172A]">Edit Bus: {editingBus.registrationNumber}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -113,7 +113,7 @@ export function MyBuses() {
             <button
               type="submit"
               disabled={actionBusy}
-              className="px-4 h-10 rounded-lg bg-[#1677FF] text-white text-sm font-semibold cursor-pointer"
+              className="px-4 h-10 rounded-lg bg-[#F5A623] text-white text-sm font-semibold cursor-pointer"
             >
               {actionBusy ? 'Saving...' : 'Save Changes'}
             </button>
@@ -140,7 +140,7 @@ export function MyBuses() {
           <p className="text-sm text-[#64748B]">Add your first bus using its Indian vehicle registration number.</p>
           <Link
             to="/driver/buses/new"
-            className="inline-flex items-center gap-2 px-5 h-11 rounded-lg bg-[#1677FF] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-2 px-5 h-11 rounded-lg bg-[#F5A623] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             Register Bus
@@ -153,7 +153,7 @@ export function MyBuses() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-semibold text-[#0F172A]">{bus.busName}</h3>
-                  <p className="text-sm font-mono text-[#1677FF] font-semibold mt-0.5">{bus.registrationNumber}</p>
+                  <p className="text-sm font-mono text-[#D97706] font-semibold mt-0.5">{bus.registrationNumber}</p>
                 </div>
                 {bus.inActiveTrip ? (
                   <StatusBadge status="ACTIVE" label="In Active Trip" />

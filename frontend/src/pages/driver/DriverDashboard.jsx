@@ -2,11 +2,9 @@ import {
   Activity,
   Bus,
   CheckCircle2,
-  MapPin,
   Navigation,
   Plus,
   Route as RouteIcon,
-  Wifi,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -16,7 +14,6 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { useActiveTrip } from '../../hooks/useActiveTrip';
 import { useAuth } from '../../hooks/useAuth';
 import { useGeolocation } from '../../hooks/useGeolocation';
-import { useWebSocket } from '../../hooks/useWebSocket';
 import { extractErrorMessage } from '../../services/api';
 import { busService } from '../../services/busService';
 import { routeService } from '../../services/routeService';
@@ -28,7 +25,6 @@ export function DriverDashboard() {
   const navigate = useNavigate();
   const { activeTrip, loading: tripLoading, reload: reloadTrip } = useActiveTrip();
   const { position, isGpsUsable, isOnline, requestCurrentLocation } = useGeolocation();
-  const { connected: wsConnected } = useWebSocket();
 
   const [buses, setBuses] = useState([]);
   const [routes, setRoutes] = useState([]);
@@ -125,7 +121,7 @@ export function DriverDashboard() {
           </Link>
           <Link
             to="/driver/routes/new"
-            className="inline-flex items-center gap-1.5 px-4 h-10 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 h-10 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold"
           >
             <RouteIcon className="w-4 h-4" />
             Create Route
@@ -136,42 +132,16 @@ export function DriverDashboard() {
       {/* Location permission */}
       <LocationPermissionCard requireForDriver />
 
-      {/* Status Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-[#EAF2FF] text-[#1677FF] flex items-center justify-center">
-            <MapPin className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-[#64748B]">GPS Status</p>
-            <p className="text-sm font-semibold text-[#0F172A]">
-              {isGpsUsable ? `Ready (~${Math.round(position?.accuracy || 0)}m)` : 'Permission / Signal Needed'}
-            </p>
-          </div>
+      {/* Registered Fleet Summary */}
+      <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-center gap-3.5">
+        <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#D97706] flex items-center justify-center">
+          <Bus className="w-5 h-5" />
         </div>
-
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-[#EAF2FF] text-[#1677FF] flex items-center justify-center">
-            <Wifi className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-[#64748B]">Network &amp; Live Stream</p>
-            <p className="text-sm font-semibold text-[#0F172A]">
-              {isOnline ? (wsConnected ? 'Online • STOMP Connected' : 'Online • Connecting...') : 'Offline'}
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-[#EAF2FF] text-[#1677FF] flex items-center justify-center">
-            <Bus className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs text-[#64748B]">Registered Fleet</p>
-            <p className="text-sm font-semibold text-[#0F172A]">
-              {buses.length} Bus{buses.length === 1 ? '' : 'es'} • {routes.length} Confirmed Route{routes.length === 1 ? '' : 's'}
-            </p>
-          </div>
+        <div>
+          <p className="text-xs text-[#64748B]">Registered Fleet</p>
+          <p className="text-sm font-semibold text-[#0F172A]">
+            {buses.length} Bus{buses.length === 1 ? '' : 'es'} • {routes.length} Confirmed Route{routes.length === 1 ? '' : 's'}
+          </p>
         </div>
       </div>
 
@@ -179,7 +149,7 @@ export function DriverDashboard() {
       {tripLoading || loadingData ? (
         <SkeletonCard lines={4} />
       ) : activeTrip ? (
-        <div className="bg-white border-2 border-[#1677FF] rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white border-2 border-[#F5A623] rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <StatusBadge status={activeTrip.status} />
@@ -196,7 +166,7 @@ export function DriverDashboard() {
           </div>
           <Link
             to="/driver/active-trip"
-            className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold shrink-0"
           >
             <Navigation className="w-4 h-4" />
             Resume Active Trip
@@ -205,12 +175,12 @@ export function DriverDashboard() {
       ) : (
         <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4">
           <div className="flex items-center gap-2.5">
-            <Activity className="w-5 h-5 text-[#1677FF]" />
+            <Activity className="w-5 h-5 text-[#D97706]" />
             <h2 className="text-lg font-semibold text-[#0F172A]">Start a New Trip</h2>
           </div>
 
           {buses.length === 0 || routes.length === 0 ? (
-            <div className="bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg p-4 text-sm text-[#64748B] space-y-2">
+            <div className="bg-[#F8F9FB] border border-[#E2E8F0] rounded-lg p-4 text-sm text-[#64748B] space-y-2">
               <p>
                 {buses.length === 0
                   ? 'You have not registered any buses yet.'
@@ -218,12 +188,12 @@ export function DriverDashboard() {
               </p>
               <div className="flex flex-wrap gap-3">
                 {buses.length === 0 && (
-                  <Link to="/driver/buses/new" className="text-[#1677FF] font-semibold hover:underline">
+                  <Link to="/driver/buses/new" className="text-[#D97706] font-semibold hover:underline">
                     Register a Bus →
                   </Link>
                 )}
                 {routes.length === 0 && (
-                  <Link to="/driver/routes/new" className="text-[#1677FF] font-semibold hover:underline">
+                  <Link to="/driver/routes/new" className="text-[#D97706] font-semibold hover:underline">
                     Create &amp; Confirm a Route →
                   </Link>
                 )}
@@ -239,7 +209,7 @@ export function DriverDashboard() {
                   id="busSelect"
                   value={selectedBusId}
                   onChange={(e) => setSelectedBusId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm bg-white focus:border-[#1677FF] focus:outline-none"
+                  className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm bg-white focus:border-[#F5A623] focus:outline-none"
                 >
                   {buses.map((bus) => (
                     <option key={bus.id} value={bus.id}>
@@ -257,7 +227,7 @@ export function DriverDashboard() {
                   id="routeSelect"
                   value={selectedRouteId}
                   onChange={(e) => setSelectedRouteId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm bg-white focus:border-[#1677FF] focus:outline-none"
+                  className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm bg-white focus:border-[#F5A623] focus:outline-none"
                 >
                   {routes.map((route) => (
                     <option key={route.id} value={route.id}>
@@ -270,7 +240,7 @@ export function DriverDashboard() {
               <button
                 type="submit"
                 disabled={starting || !isOnline}
-                className="h-11 px-5 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                className="h-11 px-5 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {starting ? 'Starting Trip...' : 'Start Trip'}
@@ -288,7 +258,7 @@ export function DriverDashboard() {
       <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-[#0F172A]">Recent Trips</h2>
-          <Link to="/driver/history" className="text-sm font-semibold text-[#1677FF] hover:underline">
+          <Link to="/driver/history" className="text-sm font-semibold text-[#D97706] hover:underline">
             View All
           </Link>
         </div>

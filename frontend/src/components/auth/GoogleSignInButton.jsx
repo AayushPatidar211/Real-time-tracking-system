@@ -51,7 +51,7 @@ export function GoogleSignInButton({ role, text = 'continue_with', onSuccess, on
 
       {submitting ? (
         <div className="w-full h-11 rounded-lg border border-[#CBD5E1] bg-slate-50 flex items-center justify-center gap-2 text-sm text-[#64748B]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#1677FF]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#D97706]" />
           <span>Signing in with Google...</span>
         </div>
       ) : (

@@ -71,7 +71,7 @@ export function MyRoutes() {
         </div>
         <Link
           to="/driver/routes/new"
-          className="inline-flex items-center gap-2 px-4 h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold"
+          className="inline-flex items-center gap-2 px-4 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold"
         >
           <Plus className="w-4 h-4" />
           Create Route
@@ -89,7 +89,7 @@ export function MyRoutes() {
           <p className="text-sm text-[#64748B]">Create a route with real road geometry, intermediate stops, and pickup rules.</p>
           <Link
             to="/driver/routes/new"
-            className="inline-flex items-center gap-2 px-5 h-11 rounded-lg bg-[#1677FF] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-2 px-5 h-11 rounded-lg bg-[#F5A623] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             Create Route
@@ -112,7 +112,7 @@ export function MyRoutes() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-xs bg-[#F5F7FA] rounded-lg p-3">
+              <div className="grid grid-cols-3 gap-2 text-xs bg-[#F8F9FB] rounded-lg p-3">
                 <div>
                   <p className="text-[#64748B]">Distance</p>
                   <p className="font-semibold text-[#0F172A]">{formatDistance(route.distanceMeters)}</p>
@@ -135,7 +135,7 @@ export function MyRoutes() {
                     type="button"
                     disabled={busy}
                     onClick={() => handleConfirm(route.id)}
-                    className="flex-1 h-10 rounded-lg bg-[#1677FF] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 h-10 rounded-lg bg-[#F5A623] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Confirm Route
@@ -303,7 +303,7 @@ export function CreateRoute() {
               placeholder="e.g., Indore – Dewas – Ujjain Express"
               value={routeName}
               onChange={(e) => setRouteName(e.target.value)}
-              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
             />
           </div>
 
@@ -318,7 +318,7 @@ export function CreateRoute() {
             <button
               type="button"
               onClick={() => setPickerTarget(pickerTarget === 'start' ? null : 'start')}
-              className="text-xs font-semibold text-[#1677FF] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#D97706] hover:underline cursor-pointer"
             >
               {pickerTarget === 'start' ? 'Close map picker' : 'Or pick starting location on map'}
             </button>
@@ -335,7 +335,7 @@ export function CreateRoute() {
             <button
               type="button"
               onClick={() => setPickerTarget(pickerTarget === 'destination' ? null : 'destination')}
-              className="text-xs font-semibold text-[#1677FF] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#D97706] hover:underline cursor-pointer"
             >
               {pickerTarget === 'destination' ? 'Close map picker' : 'Or pick destination on map'}
             </button>
@@ -357,7 +357,7 @@ export function CreateRoute() {
                 type="button"
                 onClick={handleAddStop}
                 disabled={!pendingStop}
-                className="h-11 px-4 rounded-lg bg-[#EAF2FF] text-[#1677FF] text-sm font-semibold hover:bg-blue-100 disabled:opacity-50 cursor-pointer shrink-0"
+                className="h-11 px-4 rounded-lg bg-amber-50 text-[#D97706] text-sm font-semibold hover:bg-amber-100 disabled:opacity-50 cursor-pointer shrink-0"
               >
                 Add Stop
               </button>
@@ -366,7 +366,7 @@ export function CreateRoute() {
             {stops.length > 0 && (
               <div className="space-y-2">
                 {stops.map((stop, idx) => (
-                  <div key={`${stop.stopName}-${idx}`} className="bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg p-3 space-y-2">
+                  <div key={`${stop.stopName}-${idx}`} className="bg-[#F8F9FB] border border-[#E2E8F0] rounded-lg p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-medium text-[#0F172A]">
                         {idx + 1}. {stop.stopName}
@@ -441,7 +441,7 @@ export function CreateRoute() {
               id="pickupPolicy"
               value={pickupPolicy}
               onChange={(e) => setPickupPolicy(e.target.value)}
-              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm bg-white focus:border-[#1677FF] focus:outline-none"
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm bg-white focus:border-[#F5A623] focus:outline-none"
             >
               <option value="FIXED_STOPS">Fixed Stops Only</option>
               <option value="FLEXIBLE_PICKUP">Flexible Pickup (Approved Points / Zones)</option>
@@ -450,7 +450,7 @@ export function CreateRoute() {
           </div>
 
           {(pickupPolicy === 'FLEXIBLE_PICKUP' || pickupPolicy === 'BOTH') && (
-            <div className="space-y-3 bg-[#F5F7FA] rounded-xl p-4 border border-[#E2E8F0]">
+            <div className="space-y-3 bg-[#F8F9FB] rounded-xl p-4 border border-[#E2E8F0]">
               <label className="block text-sm font-medium text-[#0F172A]">
                 Approved Roadside Pickup Points (Optional)
               </label>
@@ -492,7 +492,7 @@ export function CreateRoute() {
           <button
             type="submit"
             disabled={previewing}
-            className="w-full h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+            className="w-full h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
           >
             {previewing ? 'Calculating Road Route...' : 'Preview Route'}
           </button>
@@ -501,7 +501,7 @@ export function CreateRoute() {
         {/* Right Side Map */}
         <div className="lg:col-span-6 space-y-4">
           {pickerTarget ? (
-            <div className="bg-white border border-[#1677FF] rounded-xl p-4 space-y-3">
+            <div className="bg-white border border-[#F5A623] rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold text-[#0F172A]">
                   Click map to set {pickerTarget === 'start' ? 'Starting Location' : 'Final Destination'}

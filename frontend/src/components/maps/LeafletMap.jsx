@@ -65,7 +65,7 @@ export function LeafletMap({
           aria-label="Recenter map"
           className="absolute top-3 right-3 z-[400] bg-white border border-[#CBD5E1] hover:bg-slate-50 text-[#0F172A] px-3 py-2 rounded-lg shadow-sm text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
         >
-          <LocateFixed className="w-4 h-4 text-[#1677FF]" />
+          <LocateFixed className="w-4 h-4 text-[#D97706]" />
           Recenter
         </button>
       )}

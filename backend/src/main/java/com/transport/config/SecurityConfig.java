@@ -56,10 +56,7 @@ public class SecurityConfig {
                                     "/api/v1/auth/login",
                                     "/api/v1/auth/google",
                                     "/api/v1/auth/refresh",
-                                    "/api/v1/auth/logout",
-                                    "/api/v1/auth/otp/**",
-                                    "/api/v1/auth/forgot-password",
-                                    "/api/v1/auth/reset-password"
+                                    "/api/v1/auth/logout"
                             ).permitAll()
                             .requestMatchers(HttpMethod.GET,
                                     "/api/v1/locations/tiles/**",

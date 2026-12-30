@@ -7,7 +7,6 @@ import com.transport.dto.request.RegisterRequest;
 import com.transport.entity.RefreshSession;
 import com.transport.entity.User;
 import com.transport.enums.UserRole;
-import com.transport.enums.VerificationStatus;
 import com.transport.exception.ConflictException;
 import com.transport.exception.UnauthorizedException;
 import com.transport.repository.RefreshSessionRepository;
@@ -59,7 +58,7 @@ class AuthServiceAndTripLifecycleTest {
     }
 
     @Test
-    void shouldRegisterUserWithUnverifiedStatusWhenOtpDisabledAndRejectDuplicates() {
+    void shouldRegisterUserAndRejectDuplicates() {
         RegisterRequest req = new RegisterRequest();
         req.setFullName("Ananya Verma");
         req.setMobileNumber("9876543210");
@@ -75,8 +74,6 @@ class AuthServiceAndTripLifecycleTest {
         });
 
         var auth = authService.register(req);
-        assertThat(auth.getUser().isMobileVerified()).isFalse();
-        assertThat(auth.getUser().getVerificationStatus()).isEqualTo(VerificationStatus.UNVERIFIED);
         assertThat(auth.getAccessToken()).isNotBlank();
         assertThat(auth.getRefreshToken()).isNotBlank();
 

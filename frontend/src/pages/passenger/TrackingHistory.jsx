@@ -94,7 +94,7 @@ export function TrackingHistory() {
           {/* Desktop Table */}
           <div className="hidden md:block bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#F5F7FA] border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
+              <thead className="bg-[#F8F9FB] border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
                 <tr>
                   <th className="px-5 py-3.5">Tracked Bus</th>
                   <th className="px-5 py-3.5">Pickup → Destination</th>
@@ -123,7 +123,7 @@ export function TrackingHistory() {
                       {r.tripStatus === 'ACTIVE' && (
                         <Link
                           to={`/passenger/live-tracking?trackingId=${r.trackingId}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#EAF2FF] text-[#1677FF] text-xs font-semibold"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 text-[#D97706] text-xs font-semibold"
                         >
                           <Navigation className="w-3.5 h-3.5" />
                           Resume
@@ -163,7 +163,7 @@ export function TrackingHistory() {
                   {r.tripStatus === 'ACTIVE' && (
                     <Link
                       to={`/passenger/live-tracking?trackingId=${r.trackingId}`}
-                      className="flex-1 h-9 rounded-lg bg-[#1677FF] text-white text-xs font-semibold inline-flex items-center justify-center"
+                      className="flex-1 h-9 rounded-lg bg-[#F5A623] text-white text-xs font-semibold inline-flex items-center justify-center"
                     >
                       Resume Tracking
                     </Link>

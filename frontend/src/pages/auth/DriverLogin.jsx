@@ -37,7 +37,7 @@ export function DriverLogin() {
   return (
     <div className="space-y-6">
       <div className="text-center space-y-2">
-        <div className="w-12 h-12 rounded-xl bg-[#EAF2FF] text-[#1677FF] flex items-center justify-center mx-auto">
+        <div className="w-12 h-12 rounded-xl bg-amber-50 text-[#D97706] flex items-center justify-center mx-auto">
           <BusFront className="w-6 h-6" />
         </div>
         <h1 className="text-2xl font-semibold text-[#0F172A]">Driver Login</h1>
@@ -54,7 +54,7 @@ export function DriverLogin() {
             type="tel"
             placeholder="9876543210"
             {...register('mobileNumber')}
-            className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+            className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
           />
           {errors.mobileNumber && <p className="text-xs text-[#DC2626] mt-1">{errors.mobileNumber.message}</p>}
         </div>
@@ -68,7 +68,7 @@ export function DriverLogin() {
             type="password"
             placeholder="Enter password"
             {...register('password')}
-            className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#1677FF] focus:outline-none"
+            className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
           />
           {errors.password && <p className="text-xs text-[#DC2626] mt-1">{errors.password.message}</p>}
         </div>
@@ -80,7 +80,7 @@ export function DriverLogin() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full h-11 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+          className="w-full h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
         >
           {isSubmitting ? 'Signing in...' : 'Login'}
         </button>
@@ -94,7 +94,7 @@ export function DriverLogin() {
 
       <p className="text-center text-sm text-[#64748B]">
         New driver?{' '}
-        <Link to="/driver/signup" className="text-[#1677FF] font-semibold hover:underline">
+        <Link to="/driver/signup" className="text-[#D97706] font-semibold hover:underline">
           Sign Up
         </Link>
       </p>

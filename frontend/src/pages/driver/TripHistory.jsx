@@ -59,7 +59,7 @@ export function TripHistory() {
           {/* Desktop Table */}
           <div className="hidden md:block bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#F5F7FA] border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
+              <thead className="bg-[#F8F9FB] border-b border-[#E2E8F0] text-xs font-semibold text-[#64748B] uppercase">
                 <tr>
                   <th className="px-5 py-3.5">Bus</th>
                   <th className="px-5 py-3.5">Route</th>

@@ -5,7 +5,6 @@ import com.transport.dto.request.*;
 import com.transport.dto.response.ApiResponse;
 import com.transport.dto.response.AuthResponse;
 import com.transport.dto.response.UserResponse;
-import com.transport.exception.ExternalServiceException;
 import com.transport.security.UserPrincipal;
 import com.transport.service.AuthService;
 import jakarta.servlet.http.Cookie;
@@ -111,20 +110,6 @@ public class AuthController {
         authService.changePassword(principal.getId(), request);
         clearRefreshCookie(httpRequest, httpResponse);
         return ResponseEntity.ok(ApiResponse.ok("Password changed successfully. Please log in again.", null));
-    }
-
-    @PostMapping({"/otp/send", "/otp/verify", "/forgot-password", "/reset-password"})
-    public ResponseEntity<ApiResponse<Void>> otpEndpoints() {
-        if (!authService.isOtpEnabled()) {
-            throw new ExternalServiceException(
-                    HttpStatus.NOT_IMPLEMENTED,
-                    "OTP_DISABLED",
-                    "SMS OTP verification is disabled (OTP_ENABLED=false). Mobile-only password recovery is disabled.");
-        }
-        throw new ExternalServiceException(
-                HttpStatus.NOT_IMPLEMENTED,
-                "OTP_PROVIDER_UNCONFIGURED",
-                "OTP is enabled, but no genuine SMS provider has been configured.");
     }
 
     private String extractRefreshToken(RefreshTokenRequest body, HttpServletRequest request) {

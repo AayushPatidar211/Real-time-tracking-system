@@ -46,7 +46,7 @@ export function LocationPermissionCard({ requireForDriver = false, onLocationRea
     <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="p-2 rounded-lg bg-[#EAF2FF] text-[#1677FF] shrink-0">
+          <div className="p-2 rounded-lg bg-amber-50 text-[#D97706] shrink-0">
             <MapPin className="w-5 h-5" />
           </div>
           <div>
@@ -64,7 +64,7 @@ export function LocationPermissionCard({ requireForDriver = false, onLocationRea
           type="button"
           onClick={handleRequest}
           disabled={requesting}
-          className="inline-flex items-center gap-2 px-4 h-10 rounded-lg bg-[#1677FF] hover:bg-[#0958D9] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 h-10 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
         >
           <Navigation className="w-4 h-4" />
           {requesting ? 'Detecting...' : 'Enable Location'}

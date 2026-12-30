@@ -102,10 +102,10 @@ export function LocationAutocompleteInput({
           onFocus={() => suggestions.length > 0 && setOpen(true)}
           placeholder={placeholder}
           autoComplete="off"
-          className="w-full h-11 pl-9 pr-9 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1677FF] focus:outline-none"
+          className="w-full h-11 pl-9 pr-9 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#F5A623] focus:outline-none"
         />
         {loading && (
-          <Loader2 className="w-4 h-4 text-[#1677FF] animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
+          <Loader2 className="w-4 h-4 text-[#D97706] animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
         )}
         {!loading && query && (
           <button
@@ -138,9 +138,9 @@ export function LocationAutocompleteInput({
               <button
                 type="button"
                 onClick={() => handlePick(place)}
-                className="w-full text-left px-3.5 py-2.5 hover:bg-[#EAF2FF] transition-colors flex items-start gap-2.5 cursor-pointer"
+                className="w-full text-left px-3.5 py-2.5 hover:bg-amber-50 transition-colors flex items-start gap-2.5 cursor-pointer"
               >
-                <MapPin className="w-4 h-4 text-[#1677FF] mt-0.5 shrink-0" />
+                <MapPin className="w-4 h-4 text-[#D97706] mt-0.5 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-[#0F172A] truncate">{place.name}</p>
                   {place.formattedAddress && (

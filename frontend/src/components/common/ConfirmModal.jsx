@@ -34,7 +34,7 @@ export function ConfirmModal({
             onClick={onConfirm}
             disabled={loading}
             className={`px-4 h-11 rounded-lg text-sm font-semibold text-white disabled:opacity-60 cursor-pointer ${
-              danger ? 'bg-[#DC2626] hover:bg-red-700' : 'bg-[#1677FF] hover:bg-[#0958D9]'
+              danger ? 'bg-[#DC2626] hover:bg-red-700' : 'bg-[#F5A623] hover:bg-[#E09416]'
             }`}
           >
             {loading ? 'Processing...' : confirmLabel}
