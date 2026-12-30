@@ -1,3 +1,2 @@
-ALTER TABLE users
-    DROP COLUMN mobile_verified,
-    DROP COLUMN verification_status;
+ALTER TABLE users DROP COLUMN mobile_verified;
+ALTER TABLE users DROP COLUMN verification_status;
