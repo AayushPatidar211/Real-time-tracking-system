@@ -15,10 +15,11 @@ import { formatDistance, formatRelativeTime, formatSpeed, formatTimestamp } from
 export function ActiveTrip() {
   const navigate = useNavigate();
   const { activeTrip, setActiveTrip, loading, reload } = useActiveTrip();
-  const { startWatching, stopWatching, isOnline, gpsError } = useGeolocation();
+  const { startWatching, stopWatching, requestCurrentLocation, isOnline, gpsError } = useGeolocation();
   const { connected: wsConnected, subscribe, publish } = useWebSocket();
 
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [, setRelativeTick] = useState(0);
   const [confirmStopOpen, setConfirmStopOpen] = useState(false);
   const [interruptOpen, setInterruptOpen] = useState(false);
   const [interruptReason, setInterruptReason] = useState('');
@@ -27,6 +28,8 @@ export function ActiveTrip() {
   const [lastRejection, setLastRejection] = useState(null);
 
   const lastSentAtRef = useRef(0);
+  const latestPositionRef = useRef(null);
+  const wakeLockRef = useRef(null);
   const sessionIdRef = useRef(
     sessionStorage.getItem('rt_driver_tracking_session') ||
       (() => {
@@ -37,7 +40,40 @@ export function ActiveTrip() {
   );
   const seqRef = useRef(Number(sessionStorage.getItem('rt_driver_seq') || '0'));
 
-  // Elapsed duration clock
+  // Sync tracking session ID and monotonic sequence number with persisted trip state
+  useEffect(() => {
+    if (!activeTrip?.id) return;
+    if (activeTrip.trackingSessionId && activeTrip.trackingSessionId !== sessionIdRef.current) {
+      sessionIdRef.current = activeTrip.trackingSessionId;
+      sessionStorage.setItem('rt_driver_tracking_session', activeTrip.trackingSessionId);
+      seqRef.current = activeTrip.lastSequenceNumber || 0;
+    } else if ((activeTrip.lastSequenceNumber || 0) > seqRef.current) {
+      seqRef.current = activeTrip.lastSequenceNumber;
+    }
+    sessionStorage.setItem('rt_driver_seq', String(seqRef.current));
+
+    if (activeTrip.latestLat != null && activeTrip.latestLon != null && !latestPositionRef.current) {
+      latestPositionRef.current = {
+        lat: activeTrip.latestLat,
+        lon: activeTrip.latestLon,
+        accuracy: activeTrip.latestAccuracy ?? 25,
+        speed: activeTrip.latestSpeed ?? 0,
+        heading: activeTrip.latestHeading ?? null,
+        timestamp: Date.now(),
+      };
+    }
+  }, [
+    activeTrip?.id,
+    activeTrip?.trackingSessionId,
+    activeTrip?.lastSequenceNumber,
+    activeTrip?.latestLat,
+    activeTrip?.latestLon,
+    activeTrip?.latestAccuracy,
+    activeTrip?.latestSpeed,
+    activeTrip?.latestHeading,
+  ]);
+
+  // Elapsed duration clock & 10-second relative timestamp refresh ticker
   useEffect(() => {
     if (!activeTrip?.startedAt) return;
     const updateElapsed = () => {
@@ -45,8 +81,41 @@ export function ActiveTrip() {
     };
     updateElapsed();
     const timer = setInterval(updateElapsed, 1000);
-    return () => clearInterval(timer);
+    const relTimer = setInterval(() => setRelativeTick((n) => n + 1), 10000);
+    return () => {
+      clearInterval(timer);
+      clearInterval(relTimer);
+    };
   }, [activeTrip?.startedAt]);
+
+  // Screen Wake Lock so mobile/driver screens stay awake while actively driving
+  useEffect(() => {
+    if (!activeTrip?.id || typeof navigator === 'undefined' || !navigator.wakeLock?.request) {
+      return undefined;
+    }
+    let cancelled = false;
+    const acquireWakeLock = async () => {
+      try {
+        if (cancelled || document.visibilityState !== 'visible') return;
+        wakeLockRef.current = await navigator.wakeLock.request('screen');
+      } catch {
+        // Wake lock rejected or unsupported; continue gracefully
+      }
+    };
+    acquireWakeLock();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        acquireWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      wakeLockRef.current?.release?.().catch(() => {});
+      wakeLockRef.current = null;
+    };
+  }, [activeTrip?.id]);
 
   // Subscribe to trip updates & errors on STOMP
   useEffect(() => {
@@ -94,10 +163,11 @@ export function ActiveTrip() {
 
   // Continuous GPS watch & throttled STOMP/REST publishing (every ~4 seconds)
   const sendGpsSample = useCallback(
-    async (coords) => {
+    async (coords, { force = false } = {}) => {
       if (!activeTrip?.id) return;
+      latestPositionRef.current = coords;
       const now = Date.now();
-      if (now - lastSentAtRef.current < 4000) return;
+      if (!force && now - lastSentAtRef.current < 4000) return;
       lastSentAtRef.current = now;
 
       seqRef.current += 1;
@@ -150,6 +220,27 @@ export function ActiveTrip() {
     startWatching(sendGpsSample);
     return () => stopWatching();
   }, [activeTrip?.id, startWatching, stopWatching, sendGpsSample]);
+
+  // Stationary GPS heartbeat every 13s so stopped buses do not become DELAYED / UNAVAILABLE
+  useEffect(() => {
+    if (!activeTrip?.id || !isOnline) return undefined;
+    const heartbeat = setInterval(async () => {
+      if (Date.now() - lastSentAtRef.current < 12000) return;
+      try {
+        const freshPos = await requestCurrentLocation();
+        if (freshPos) {
+          await sendGpsSample(freshPos, { force: true });
+          return;
+        }
+      } catch {
+        // Fall back to last valid coordinates if OS did not emit a fresh fix
+      }
+      if (latestPositionRef.current) {
+        await sendGpsSample({ ...latestPositionRef.current, timestamp: Date.now(), speed: 0 }, { force: true });
+      }
+    }, 13000);
+    return () => clearInterval(heartbeat);
+  }, [activeTrip?.id, isOnline, requestCurrentLocation, sendGpsSample]);
 
   const handleStopTrip = async () => {
     setBusy(true);

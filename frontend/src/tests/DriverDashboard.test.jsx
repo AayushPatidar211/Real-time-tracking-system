@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
@@ -44,9 +44,11 @@ describe('DriverDashboard & ErrorBoundary', () => {
     vi.spyOn(tripService, 'getActiveTrip').mockResolvedValue(null);
     vi.spyOn(busService, 'getMyBuses').mockResolvedValue([
       { id: 'bus-1', busName: 'Local Express', registrationNumber: 'MP09AB1234', inActiveTrip: false },
+      { id: 'bus-2', busName: 'City Shuttle', registrationNumber: 'MP09CD5678', inActiveTrip: false },
     ]);
     vi.spyOn(routeService, 'getMyRoutes').mockResolvedValue([
       { id: 'route-1', routeName: 'Indore to Ujjain', distanceMeters: 55400, confirmed: true },
+      { id: 'route-2', routeName: 'Indore to Dewas', distanceMeters: 36000, confirmed: true },
     ]);
     vi.spyOn(tripService, 'getHistory').mockResolvedValue({ content: [] });
   });
@@ -57,6 +59,24 @@ describe('DriverDashboard & ErrorBoundary', () => {
     expect(await screen.findByRole('heading', { name: /Welcome, Ramesh Sharma/i })).toBeInTheDocument();
     const startBtn = await screen.findByRole('button', { name: /Start Trip/i });
     expect(startBtn).toBeEnabled();
+  });
+
+  it('does not re-fetch dashboard data when switching bus or route dropdowns', async () => {
+    renderDriverDashboard({ isOnline: true });
+
+    const busSelect = await screen.findByLabelText(/Select Bus/i);
+    const routeSelect = await screen.findByLabelText(/Select Confirmed Route/i);
+
+    expect(busService.getMyBuses).toHaveBeenCalledTimes(1);
+    expect(routeService.getMyRoutes).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(busSelect, { target: { value: 'bus-2' } });
+    fireEvent.change(routeSelect, { target: { value: 'route-2' } });
+
+    expect(busSelect).toHaveValue('bus-2');
+    expect(routeSelect).toHaveValue('route-2');
+    expect(busService.getMyBuses).toHaveBeenCalledTimes(1);
+    expect(routeService.getMyRoutes).toHaveBeenCalledTimes(1);
   });
 
   it('disables Start Trip button when browser is offline', async () => {

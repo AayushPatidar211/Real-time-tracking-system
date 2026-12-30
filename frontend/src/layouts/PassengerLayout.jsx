@@ -1,6 +1,5 @@
 import {
   Bell,
-  BusFront,
   ChevronDown,
   ChevronsLeft,
   ChevronsRight,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { BrandLogo } from '../components/common/BrandLogo';
 import { NetworkStatusBanner } from '../components/common/NetworkStatusBanner';
 import { useAuth } from '../hooks/useAuth';
 
@@ -94,9 +94,7 @@ export function PassengerLayout() {
           </button>
 
           <Link to="/" className="flex items-center gap-2.5 shrink-0">
-            <span className="w-8 h-8 rounded-full bg-amber-50 border border-amber-200/80 text-[#D97706] flex items-center justify-center">
-              <BusFront className="w-4 h-4" />
-            </span>
+            <BrandLogo className="w-9 h-9" />
             <span className="text-base font-bold tracking-tight text-[#111827]">YATRIO</span>
           </Link>
 
@@ -217,7 +215,10 @@ export function PassengerLayout() {
         >
           {/* Mobile drawer header */}
           <div className="h-16 px-4 flex items-center justify-between border-b border-[#ECEEF2] lg:hidden">
-            <span className="font-bold text-sm text-[#111827]">YATRIO</span>
+            <div className="flex items-center gap-2">
+              <BrandLogo className="w-8 h-8" />
+              <span className="font-bold text-sm text-[#111827]">YATRIO</span>
+            </div>
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}

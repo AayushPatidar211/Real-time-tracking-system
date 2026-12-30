@@ -7,7 +7,6 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { LocationPicker } from '../../components/maps/LocationPicker';
 import { useAuth } from '../../hooks/useAuth';
 import { useGeolocation } from '../../hooks/useGeolocation';
-import { extractErrorMessage } from '../../services/api';
 import { locationApiService, passengerService } from '../../services/passengerService';
 import { formatTimestamp } from '../../utils/formatters';
 

@@ -9,6 +9,7 @@ import com.transport.enums.VerificationStatus;
 import com.transport.exception.ConflictException;
 import com.transport.exception.ResourceNotFoundException;
 import com.transport.repository.BusRepository;
+import com.transport.repository.TrackingHistoryRepository;
 import com.transport.repository.TripRepository;
 import com.transport.repository.UserRepository;
 import com.transport.validation.IndianRegistrationValidator;
@@ -26,6 +27,7 @@ public class BusService {
     private final BusRepository busRepository;
     private final UserRepository userRepository;
     private final TripRepository tripRepository;
+    private final TrackingHistoryRepository trackingHistoryRepository;
 
     @Transactional
     public BusResponse createBus(UUID driverId, BusRequest request) {
@@ -98,6 +100,11 @@ public class BusService {
             throw new ConflictException(
                     "Cannot delete a bus while it is assigned to an active trip.",
                     "BUS_IN_ACTIVE_TRIP");
+        }
+        if (tripRepository.existsByBusId(busId) || trackingHistoryRepository.existsByBusId(busId)) {
+            throw new ConflictException(
+                    "Cannot delete this bus because it has past trip history.",
+                    "BUS_HAS_TRIP_HISTORY");
         }
         busRepository.delete(bus);
     }

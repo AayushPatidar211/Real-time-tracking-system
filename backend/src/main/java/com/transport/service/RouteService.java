@@ -150,9 +150,7 @@ public class RouteService {
         Route route = routeRepository.findByIdAndDriverId(routeId, driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Route not found", "ROUTE_NOT_FOUND"));
 
-        boolean activeTripOnRoute = tripRepository.findAllByStatusWithDetails(TripStatus.ACTIVE).stream()
-                .anyMatch(t -> t.getRoute().getId().equals(routeId));
-        if (activeTripOnRoute) {
+        if (tripRepository.existsByRouteIdAndStatus(routeId, TripStatus.ACTIVE)) {
             throw new ConflictException(
                     "Use the active trip route-update flow while a trip is active on this route.",
                     "ROUTE_IN_ACTIVE_TRIP");
@@ -174,10 +172,13 @@ public class RouteService {
     public void deleteRoute(UUID driverId, UUID routeId) {
         Route route = routeRepository.findByIdAndDriverId(routeId, driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Route not found", "ROUTE_NOT_FOUND"));
-        boolean activeTripOnRoute = tripRepository.findAllByStatusWithDetails(TripStatus.ACTIVE).stream()
-                .anyMatch(t -> t.getRoute().getId().equals(routeId));
-        if (activeTripOnRoute) {
+        if (tripRepository.existsByRouteIdAndStatus(routeId, TripStatus.ACTIVE)) {
             throw new ConflictException("Cannot delete a route while a trip is active.", "ROUTE_IN_ACTIVE_TRIP");
+        }
+        if (tripRepository.existsByRouteId(routeId)) {
+            throw new ConflictException(
+                    "Cannot delete this route because it is referenced by past trips.",
+                    "ROUTE_HAS_TRIP_HISTORY");
         }
         routeRepository.delete(route);
     }

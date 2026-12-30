@@ -2,6 +2,31 @@ import { Client } from '@stomp/stompjs';
 import { getWsUrl } from '../utils/geoUtils';
 import { refreshAccessToken, tokenStorage } from './api';
 
+function isJwtExpiredOrExpiring(token, bufferSeconds = 30) {
+  if (!token || typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded));
+    if (typeof payload?.exp !== 'number') return false;
+    return payload.exp * 1000 <= Date.now() + bufferSeconds * 1000;
+  } catch {
+    return false;
+  }
+}
+
+function clearExpiredAuthSession() {
+  const hadSession = Boolean(
+    tokenStorage.getAccessToken() || tokenStorage.getRefreshToken() || tokenStorage.getUser()
+  );
+  tokenStorage.clear();
+  if (hadSession && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('rt:session-expired'));
+  }
+}
+
 class StompService {
   constructor() {
     this.client = null;
@@ -31,12 +56,17 @@ class StompService {
       heartbeatOutgoing: 10000,
       beforeConnect: async () => {
         let currentToken = tokenStorage.getAccessToken();
-        if (!currentToken && tokenStorage.getRefreshToken()) {
+        const needsRefresh = !currentToken || isJwtExpiredOrExpiring(currentToken, 30);
+        if (needsRefresh && tokenStorage.getRefreshToken()) {
           try {
             currentToken = await refreshAccessToken();
           } catch {
-            // Token refresh failed; fall back to anonymous guest connection if needed
+            clearExpiredAuthSession();
+            currentToken = null;
           }
+        } else if (currentToken && isJwtExpiredOrExpiring(currentToken, 0)) {
+          clearExpiredAuthSession();
+          currentToken = null;
         }
         if (this.client) {
           this.client.connectHeaders = currentToken
@@ -73,12 +103,19 @@ class StompService {
       },
       onStompError: async (frame) => {
         this.emitStatus(false);
-        const msg = frame?.headers?.message || '';
-        if (msg.toLowerCase().includes('token') || msg.toLowerCase().includes('jwt')) {
-          try {
-            await refreshAccessToken();
-          } catch {
-            // ignore
+        const msg = (frame?.headers?.message || '').toLowerCase();
+        if (msg.includes('token') || msg.includes('jwt') || msg.includes('auth') || msg.includes('expired')) {
+          if (tokenStorage.getRefreshToken()) {
+            try {
+              await refreshAccessToken();
+              return;
+            } catch {
+              clearExpiredAuthSession();
+              this.disconnect();
+            }
+          } else if (tokenStorage.getAccessToken() || tokenStorage.getUser()) {
+            clearExpiredAuthSession();
+            this.disconnect();
           }
         }
       },

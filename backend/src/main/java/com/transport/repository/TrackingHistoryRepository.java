@@ -27,4 +27,6 @@ public interface TrackingHistoryRepository extends JpaRepository<PassengerTracki
     Optional<PassengerTrackingHistory> findByIdAndPassengerId(UUID id, UUID passengerId);
 
     List<PassengerTrackingHistory> findByTripIdAndStatus(UUID tripId, PassengerTrackingStatus status);
+
+    boolean existsByBusId(UUID busId);
 }

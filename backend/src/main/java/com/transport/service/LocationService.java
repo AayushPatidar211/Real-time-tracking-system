@@ -71,7 +71,7 @@ public class LocationService {
         if (request.getClientTimestamp() != null) {
             long skewMs = Math.abs(Duration.between(request.getClientTimestamp(), now).toMillis());
             if (skewMs > cfg.getMaxClockSkewMs()) {
-                return rejectedEvent(tripId, request, "OUTDATED_OR_SKEWED_TIMESTAMP");
+                log.warn("Clock skew detected on trip {} (skewMs={}ms); falling back to server timestamp.", tripId, skewMs);
             }
         }
 
@@ -85,11 +85,12 @@ public class LocationService {
         }
 
         // Sudden GPS jump / unrealistic speed detection
+        double dtSeconds = -1.0;
         if (trip.getLatestLocation() != null && trip.getLastUpdatedAt() != null) {
             double prevLat = trip.getLatestLocation().getY();
             double prevLon = trip.getLatestLocation().getX();
             double distMeters = GeometryUtils.haversineMeters(prevLat, prevLon, lat, lon);
-            double dtSeconds = Math.max(0.5, Duration.between(trip.getLastUpdatedAt(), now).toMillis() / 1000.0);
+            dtSeconds = Math.max(0.5, Duration.between(trip.getLastUpdatedAt(), now).toMillis() / 1000.0);
             double impliedSpeed = distMeters / dtSeconds;
             if (distMeters > cfg.getMaxJumpMeters() && impliedSpeed > cfg.getMaxSpeedMps()) {
                 log.warn("Rejected GPS jump on trip {}: {} m in {} s ({} m/s)", tripId, distMeters, dtSeconds, impliedSpeed);
@@ -99,9 +100,13 @@ public class LocationService {
 
         List<RouteSegment> segments = routeSegmentRepository.findByRouteIdOrderBySegmentOrderAsc(trip.getRoute().getId());
         double effectiveMaxDeviation = effectiveMaxDeviationMeters(request.getAccuracy());
+        double maxForwardDeltaMeters = dtSeconds > 0 ? dtSeconds * cfg.getMaxSpeedMps() + 300.0 : -1.0;
+        boolean allowReversingStatus = hasConfirmedReversingTrend(
+                tripId, lat, lon, request.getHeading(), request.getSpeed(), segments);
         SegmentMatchResult match = matchOntoSegments(
                 lat, lon, request.getHeading(), request.getSpeed(),
-                segments, trip.getCurrentSegmentIndex(), trip.getRouteProgressMeters(), effectiveMaxDeviation);
+                segments, trip.getCurrentSegmentIndex(), trip.getRouteProgressMeters(),
+                effectiveMaxDeviation, maxForwardDeltaMeters, allowReversingStatus);
 
         TrackingStatus previousTrackingStatus = trip.getTrackingStatus();
         int updatedRows = tripRepository.atomicUpdateLocation(
@@ -190,6 +195,23 @@ public class LocationService {
             double previousProgressMeters,
             double maxDeviationMeters
     ) {
+        return matchOntoSegments(
+                lat, lon, heading, speed, segments, previousSegmentIndex,
+                previousProgressMeters, maxDeviationMeters, -1.0, false);
+    }
+
+    public SegmentMatchResult matchOntoSegments(
+            double lat,
+            double lon,
+            Double heading,
+            Double speed,
+            List<RouteSegment> segments,
+            int previousSegmentIndex,
+            double previousProgressMeters,
+            double maxDeviationMeters,
+            double maxForwardDeltaMeters,
+            boolean allowReversingStatus
+    ) {
         if (segments == null || segments.isEmpty()) {
             return new SegmentMatchResult(0, 0.0, 0.0, RouteDeviationStatus.ON_ROUTE);
         }
@@ -198,6 +220,7 @@ public class LocationService {
         double bestScore = Double.MAX_VALUE;
         double bestPerpDist = Double.MAX_VALUE;
         double bestProgress = previousProgressMeters;
+        double bestSegBearing = 0.0;
 
         boolean hasReliableHeading = heading != null && speed != null && speed > 1.5;
 
@@ -210,11 +233,13 @@ public class LocationService {
             double segBearing = proj[3];
             double candidateProgress = seg.getCumulativeStartDistance() + proj[0] * seg.getDistanceMeters();
 
-            // Continuity bias reduces incorrect snapping at loops/intersections/parallel roads
+            // Distance-based continuity bias reduces incorrect snapping at loops/intersections/parallel roads
             double continuityPenalty = 0.0;
-            if (i < previousSegmentIndex - 3) {
+            if (previousProgressMeters > 0.0 && candidateProgress + 80.0 < previousProgressMeters) {
                 continuityPenalty += 60.0;
-            } else if (i > previousSegmentIndex + 30) {
+            } else if (previousProgressMeters > 0.0
+                    && maxForwardDeltaMeters > 0.0
+                    && candidateProgress - previousProgressMeters > maxForwardDeltaMeters) {
                 continuityPenalty += 40.0;
             }
 
@@ -234,13 +259,27 @@ public class LocationService {
                 bestPerpDist = perpDist;
                 bestIdx = i;
                 bestProgress = candidateProgress;
+                bestSegBearing = segBearing;
             }
         }
+
+        // Damp small backward GPS jitter (<80 m) when on-route and stationary or creeping
+        if (bestPerpDist <= maxDeviationMeters
+                && bestProgress < previousProgressMeters
+                && (previousProgressMeters - bestProgress) < 80.0) {
+            bestProgress = previousProgressMeters;
+            bestIdx = Math.max(bestIdx, previousSegmentIndex);
+        }
+
+        boolean consistentOppositeHeading = hasReliableHeading
+                && GeometryUtils.angularDifferenceDegrees(heading, bestSegBearing) > 110.0;
 
         RouteDeviationStatus deviationStatus;
         if (bestPerpDist > maxDeviationMeters) {
             deviationStatus = RouteDeviationStatus.OFF_ROUTE;
-        } else if (bestProgress + 150.0 < previousProgressMeters && hasReliableHeading) {
+        } else if (allowReversingStatus
+                && bestProgress + 150.0 < previousProgressMeters
+                && consistentOppositeHeading) {
             deviationStatus = RouteDeviationStatus.REVERSING;
         } else if (bestPerpDist > 100.0) {
             deviationStatus = RouteDeviationStatus.SLIGHT_DEVIATION;
@@ -249,6 +288,31 @@ public class LocationService {
         }
 
         return new SegmentMatchResult(bestIdx, bestPerpDist, bestProgress, deviationStatus);
+    }
+
+    private boolean hasConfirmedReversingTrend(
+            UUID tripId,
+            double currentLat,
+            double currentLon,
+            Double heading,
+            Double speed,
+            List<RouteSegment> segments
+    ) {
+        if (heading == null || speed == null || speed <= 1.5 || segments == null || segments.isEmpty()) {
+            return false;
+        }
+        List<LocationHistory> recent = locationHistoryRepository.findTop10ByTripIdOrderByRecordedAtDesc(tripId);
+        if (recent.isEmpty()) {
+            return false;
+        }
+        LocationHistory prev = recent.get(0);
+        if (prev.getHeading() == null || prev.getSpeed() == null || prev.getSpeed() <= 1.5) {
+            return false;
+        }
+        // Require previous ping heading to also align with reversing rather than a single jittery outlier
+        double prevDiff = GeometryUtils.angularDifferenceDegrees(heading, prev.getHeading());
+        double moved = GeometryUtils.haversineMeters(prev.getLocation().getY(), prev.getLocation().getX(), currentLat, currentLon);
+        return prevDiff < 45.0 && moved > 20.0;
     }
 
     private TripLocationEvent rejectedEvent(UUID tripId, GpsLocationUpdateRequest req, String reason) {

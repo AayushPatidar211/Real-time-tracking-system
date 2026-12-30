@@ -2,6 +2,7 @@ package com.transport;
 
 import com.transport.config.AppProperties;
 import com.transport.dto.response.EtaEstimateDto;
+import com.transport.entity.LocationHistory;
 import com.transport.entity.Route;
 import com.transport.entity.RouteSegment;
 import com.transport.entity.RouteStop;
@@ -27,6 +28,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class EtaServiceTest {
@@ -45,7 +47,7 @@ class EtaServiceTest {
     }
 
     @Test
-    void shouldCalculateRoadBasedEtaAndIncludePlannedStopDelays() {
+    void shouldCountPlannedStopDelayExactlyOnce() {
         Route route = Route.builder().id(UUID.randomUUID()).build();
         List<RouteSegment> segments = List.of(
                 seg(route, 0, 0, 5000, 500),
@@ -60,7 +62,8 @@ class EtaServiceTest {
 
         assertThat(eta.isEtaAvailable()).isTrue();
         assertThat(eta.getRemainingRoadDistanceMeters()).isCloseTo(8000.0, org.assertj.core.data.Offset.offset(1.0));
-        assertThat(eta.getEtaSeconds()).isGreaterThan(700);
+        // 8000m at 10 m/s = 800s pure road time + 120s stop delay = 920s (never double-counted as 998s)
+        assertThat(eta.getEtaSeconds()).isEqualTo(920);
         assertThat(eta.getDisplayText()).contains("Approximately");
     }
 
@@ -69,12 +72,38 @@ class EtaServiceTest {
         Route route = Route.builder().id(UUID.randomUUID()).build();
         List<RouteSegment> segments = List.of(seg(route, 0, 0, 5000, 500));
         Trip trip = baseTrip(TrackingStatus.LIVE, RouteDeviationStatus.ON_ROUTE, 0.0, 15.0);
+        when(locationHistoryRepository.findTop10ByTripIdOrderByRecordedAtDesc(trip.getId())).thenReturn(List.of(
+                historySample(22.7500, 75.8500, 0.0),
+                historySample(22.7500, 75.8500, 0.0)
+        ));
 
         EtaEstimateDto eta = etaService.calculateEta(trip, segments, List.of(), 0.0, 5000.0, 5000.0);
 
         assertThat(eta.isEtaAvailable()).isTrue();
         assertThat(eta.isStationary()).isTrue();
         assertThat(eta.getDisplayText()).contains("bus stopped");
+    }
+
+    @Test
+    void shouldNotMarkStationaryOnSingleZeroSpeedPingWhenRecentHistoryShowsMovement() {
+        Route route = Route.builder().id(UUID.randomUUID()).build();
+        List<RouteSegment> segments = List.of(seg(route, 0, 0, 5000, 500));
+        Trip trip = baseTrip(TrackingStatus.LIVE, RouteDeviationStatus.ON_ROUTE, 0.0, 15.0);
+
+        // Fewer than 2 samples -> must not prematurely mark stationary
+        when(locationHistoryRepository.findTop10ByTripIdOrderByRecordedAtDesc(trip.getId()))
+                .thenReturn(List.of(historySample(22.7500, 75.8500, 0.0)));
+        EtaEstimateDto singleSample = etaService.calculateEta(trip, segments, List.of(), 0.0, 5000.0, 5000.0);
+        assertThat(singleSample.isStationary()).isFalse();
+
+        // >15m movement in recent history -> must not mark stationary from single 0 speed ping
+        when(locationHistoryRepository.findTop10ByTripIdOrderByRecordedAtDesc(trip.getId())).thenReturn(List.of(
+                historySample(22.7500, 75.8500, 0.0),
+                historySample(22.7510, 75.8500, 9.0)
+        ));
+        EtaEstimateDto movingHistory = etaService.calculateEta(trip, segments, List.of(), 0.0, 5000.0, 5000.0);
+        assertThat(movingHistory.isStationary()).isFalse();
+        assertThat(etaService.isAccuracyValid(trip)).isTrue();
     }
 
     @Test
@@ -109,6 +138,15 @@ class EtaServiceTest {
                 .latestSpeed(speed)
                 .latestAccuracy(accuracy)
                 .lastUpdatedAt(Instant.now())
+                .build();
+    }
+
+    private LocationHistory historySample(double lat, double lon, double speed) {
+        return LocationHistory.builder()
+                .id(UUID.randomUUID())
+                .location(GeometryUtils.createPoint(lat, lon))
+                .speed(speed)
+                .recordedAt(Instant.now())
                 .build();
     }
 

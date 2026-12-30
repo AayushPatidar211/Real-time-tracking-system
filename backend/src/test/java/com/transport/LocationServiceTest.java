@@ -137,4 +137,42 @@ class LocationServiceTest {
         assertThat(offRoute.isAccepted()).isTrue();
         assertThat(offRoute.getRouteDeviationStatus()).isEqualTo(RouteDeviationStatus.OFF_ROUTE);
     }
+
+    @Test
+    void shouldAcceptClockSkewedGpsUsingServerTimeAndDampMinorBackwardJitter() {
+        when(tripRepository.atomicUpdateLocation(anyString(), anyDouble(), anyDouble(), any(), any(), any(), any(),
+                anyLong(), anyString(), anyString(), anyDouble(), anyInt(), anyString())).thenReturn(1);
+
+        // Phone clock drifted by 2 hours, but valid seq=6 -> accepted using server timestamp
+        activeTrip.setRouteProgressMeters(2500.0);
+        TripLocationEvent skewed = locationService.processGpsUpdate(driverId, tripId, GpsLocationUpdateRequest.builder()
+                .lat(22.7222).lon(75.8500).accuracy(15.0).speed(5.0).heading(0.0)
+                .sequenceNumber(6L).trackingSessionId("sess-1")
+                .clientTimestamp(Instant.now().minusSeconds(7200)).build());
+        assertThat(skewed.isAccepted()).isTrue();
+        // ~2450m projected vs 2500m previous -> <80m jitter damped back to 2500.0m, not REVERSING
+        assertThat(skewed.getRouteProgressMeters()).isEqualTo(2500.0);
+        assertThat(skewed.getRouteDeviationStatus()).isEqualTo(RouteDeviationStatus.ON_ROUTE);
+    }
+
+    @Test
+    void shouldNotTriggerReversingFromSingleOppositeHeadingPingWithoutHistoryTrend() {
+        when(tripRepository.atomicUpdateLocation(anyString(), anyDouble(), anyDouble(), any(), any(), any(), any(),
+                anyLong(), anyString(), anyString(), anyDouble(), anyInt(), anyString())).thenReturn(1);
+        when(locationHistoryRepository.findTop10ByTripIdOrderByRecordedAtDesc(tripId)).thenReturn(List.of(
+                LocationHistory.builder()
+                        .location(GeometryUtils.createPoint(22.74, 75.85))
+                        .heading(0.0)
+                        .speed(10.0)
+                        .build()
+        ));
+
+        activeTrip.setRouteProgressMeters(5000.0);
+        TripLocationEvent noisyPing = locationService.processGpsUpdate(driverId, tripId, GpsLocationUpdateRequest.builder()
+                .lat(22.72).lon(75.85).accuracy(15.0).speed(8.0).heading(180.0)
+                .sequenceNumber(6L).trackingSessionId("sess-1").build());
+
+        assertThat(noisyPing.isAccepted()).isTrue();
+        assertThat(noisyPing.getRouteDeviationStatus()).isNotEqualTo(RouteDeviationStatus.REVERSING);
+    }
 }

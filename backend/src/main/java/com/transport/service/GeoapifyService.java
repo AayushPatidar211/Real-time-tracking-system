@@ -89,7 +89,10 @@ public class GeoapifyService {
         return geoapifyConfig.isConfigured();
     }
 
-    @Cacheable(value = CacheConfig.CACHE_AUTOCOMPLETE, key = "#text.trim().toLowerCase() + ':' + #lat + ':' + #lon")
+    @Cacheable(
+            value = CacheConfig.CACHE_AUTOCOMPLETE,
+            key = "#text.trim().toLowerCase() + ':' + (#lat != null ? T(java.lang.Math).round(#lat * 1000.0) : 'na') + ':' + (#lon != null ? T(java.lang.Math).round(#lon * 1000.0) : 'na')"
+    )
     public List<GeocodingPlaceDto> autocomplete(String text, Double lat, Double lon) {
         if (text == null || text.trim().length() < 2) {
             return List.of();

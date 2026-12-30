@@ -19,7 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -89,11 +92,19 @@ public class RouteMatchingService {
             }
         }
 
+        Map<UUID, Trip> activeTripMap = activeTrips.stream()
+                .collect(Collectors.toMap(Trip::getId, Function.identity(), (a, b) -> a));
+
         List<AvailableBusResponse> matches = new ArrayList<>();
         for (UUID tripId : candidateIds) {
-            tripRepository.findByIdWithDetails(tripId).ifPresent(trip ->
-                    evaluateTripMatch(trip, pickupLat, pickupLon, destLat, destLon, pickupRadius, destRadius)
-                            .ifPresent(matches::add));
+            Trip trip = activeTripMap.get(tripId);
+            if (trip == null) {
+                trip = tripRepository.findByIdWithDetails(tripId).orElse(null);
+            }
+            if (trip != null) {
+                evaluateTripMatch(trip, pickupLat, pickupLon, destLat, destLon, pickupRadius, destRadius)
+                        .ifPresent(matches::add);
+            }
         }
 
         log.info("[BUS_SEARCH] Final eligible buses: {}", matches.size());
@@ -242,16 +253,29 @@ public class RouteMatchingService {
         // Group contiguous candidate segments into local minima (separating distinct visits in loops/intersections)
         List<SegmentProjection> minima = new ArrayList<>();
         SegmentProjection currentBest = raw.get(0);
+        SegmentProjection prevRaw = raw.get(0);
+        double peakAfterBest = raw.get(0).distanceMeters();
+        double maxRouteGap = Math.max(maxRadiusMeters * 1.5, 1500.0);
         for (int i = 1; i < raw.size(); i++) {
             SegmentProjection next = raw.get(i);
-            if (next.segmentIndex() - currentBest.segmentIndex() <= 5) {
+            int indexGap = next.segmentIndex() - prevRaw.segmentIndex();
+            double routeGapMeters = Math.abs(next.progressMeters() - prevRaw.progressMeters());
+            boolean reapproachingAfterPeak = peakAfterBest - currentBest.distanceMeters() > 250.0
+                    && next.distanceMeters() < peakAfterBest - 100.0;
+
+            if (indexGap <= 5 && routeGapMeters <= maxRouteGap && !reapproachingAfterPeak) {
                 if (next.distanceMeters() < currentBest.distanceMeters()) {
                     currentBest = next;
+                    peakAfterBest = next.distanceMeters();
+                } else {
+                    peakAfterBest = Math.max(peakAfterBest, next.distanceMeters());
                 }
             } else {
                 minima.add(currentBest);
                 currentBest = next;
+                peakAfterBest = next.distanceMeters();
             }
+            prevRaw = next;
         }
         minima.add(currentBest);
         return minima;
@@ -354,6 +378,23 @@ public class RouteMatchingService {
                                 bestPickupStopDist,
                                 bestPickupProgress,
                                 route.getDistanceMeters(),
+                                bestPickupStopDist > 80
+                                        ? "Board at fixed stop \"" + bestPickupName + "\" (~" + Math.round(bestPickupStopDist) + " m walk)."
+                                        : "Board at fixed stop \"" + bestPickupName + "\".",
+                                false
+                        );
+                    }
+                    if (policy == PickupPolicy.BOTH
+                            && destProj.progressMeters() > bestPickupProgress + MIN_JOURNEY_SEPARATION_METERS) {
+                        return new PickupEligibilityResult(
+                                true,
+                                "ELIGIBLE",
+                                bestPickupName,
+                                bestPickupLat,
+                                bestPickupLon,
+                                bestPickupStopDist,
+                                bestPickupProgress,
+                                destProj.progressMeters(),
                                 bestPickupStopDist > 80
                                         ? "Board at fixed stop \"" + bestPickupName + "\" (~" + Math.round(bestPickupStopDist) + " m walk)."
                                         : "Board at fixed stop \"" + bestPickupName + "\".",

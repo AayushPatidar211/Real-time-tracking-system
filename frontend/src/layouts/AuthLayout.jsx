@@ -1,5 +1,5 @@
-import { BusFront } from 'lucide-react';
 import { Link, Outlet } from 'react-router-dom';
+import { BrandLogo } from '../components/common/BrandLogo';
 
 export function AuthLayout() {
   return (
@@ -7,9 +7,7 @@ export function AuthLayout() {
       <header className="bg-white border-b border-[#ECEEF2]">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5 text-[#111827] font-extrabold tracking-tight">
-            <span className="w-9 h-9 rounded-lg bg-[#F5A623] text-white flex items-center justify-center">
-              <BusFront className="w-5 h-5" />
-            </span>
+            <BrandLogo className="w-10 h-10 border border-[#ECEEF2]" />
             <span className="text-base sm:text-lg font-extrabold tracking-tight text-[#111827]">YATRIO</span>
           </Link>
           <Link to="/" className="text-sm font-medium text-[#D97706] hover:text-[#B45309]">

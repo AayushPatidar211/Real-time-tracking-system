@@ -242,6 +242,51 @@ class RouteMatchingServiceTest {
         assertThat(result.get().getPickupEligibilityStatus()).isEqualTo("ELIGIBLE");
     }
 
+    @Test
+    void shouldGroupDenseCorridorSegmentsIntoSingleMinimumPickingClosestPoint() {
+        Route route = createStraightRoute(PickupPolicy.BOTH);
+        // 30 dense north-bound segments (~200m each along lon 75.95 from lat 22.70 to 22.754)
+        List<RouteSegment> denseSegments = new java.util.ArrayList<>();
+        double latStep = 0.0018;
+        for (int i = 0; i < 30; i++) {
+            double lat1 = 22.70 + i * latStep;
+            double lat2 = lat1 + latStep;
+            denseSegments.add(seg(route, i, lat1, 75.95, lat2, 75.95, i * 200.0, (i + 1) * 200.0));
+        }
+
+        // Passenger is ~100m east of segment 15 (lat 22.7279, ~3100m along route)
+        double targetLat = 22.70 + 15 * latStep + 0.0009;
+        List<RouteMatchingService.SegmentProjection> minima =
+                routeMatchingService.findLocalMinimumProjections(targetLat, 75.9510, denseSegments, 2500.0);
+
+        assertThat(minima).hasSize(1);
+        assertThat(minima.get(0).segmentIndex()).isEqualTo(15);
+        assertThat(minima.get(0).progressMeters()).isBetween(2950.0, 3250.0);
+    }
+
+    @Test
+    void shouldKeepFixedStopBoardingAsEligibleWhenDestinationIsRoadsideOnBothPolicy() {
+        Route route = createStraightRoute(PickupPolicy.BOTH);
+        List<RouteSegment> segments = createStraightSegments(route);
+        List<RouteStop> stops = List.of(
+                createStop(route, "Dewas Bypass", 22.80, 75.95, 1, 13000.0, true, false)
+        );
+        Trip trip = createActiveTrip(route, 22.72, 75.95, 4000.0, RouteDeviationStatus.ON_ROUTE);
+
+        mockRouteData(route.getId(), segments, stops, List.of(), List.of());
+        when(etaService.calculateEta(any(), any(), any(), anyDouble(), anyDouble(), anyDouble()))
+                .thenReturn(EtaEstimateDto.builder().etaAvailable(true).etaSeconds(700).displayText("Approximately 12 mins").build());
+
+        // Passenger boards at Dewas Bypass fixed stop and drops at flexible roadside point (22.92), far from endpoint
+        Optional<AvailableBusResponse> result = routeMatchingService.evaluateTripMatch(
+                trip, 22.8003, 75.9502, 22.92, 75.9502, 600.0, 800.0);
+
+        assertThat(result).isPresent();
+        assertThat(result.get().getEligiblePickupName()).isEqualTo("Dewas Bypass");
+        assertThat(result.get().getPickupEligibilityStatus()).isEqualTo("ELIGIBLE");
+        assertThat(result.get().isDriverAcknowledgementRequired()).isFalse();
+    }
+
     private void mockRouteData(
             UUID routeId,
             List<RouteSegment> segments,

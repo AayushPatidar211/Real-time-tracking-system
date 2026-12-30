@@ -81,13 +81,13 @@ export const pickupService = {
 };
 
 export const locationApiService = {
-  async autocomplete(text, lat, lon) {
+  async autocomplete(text, lat, lon, signal) {
     const params = new URLSearchParams({ text });
     if (lat != null && lon != null) {
       params.set('lat', String(lat));
       params.set('lon', String(lon));
     }
-    const res = await api.get(`/locations/autocomplete?${params.toString()}`);
+    const res = await api.get(`/locations/autocomplete?${params.toString()}`, signal ? { signal } : undefined);
     return res.data.data;
   },
 

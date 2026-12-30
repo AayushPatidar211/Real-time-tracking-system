@@ -65,6 +65,24 @@ public class TripWebSocketController {
                 .message("Trip state synchronized")
                 .timestamp(Instant.now())
                 .build());
+        if (trip.getLatestLat() != null && trip.getLatestLon() != null) {
+            eventPublisher.publishLocation(tripId, TripLocationEvent.builder()
+                    .tripId(tripId)
+                    .lat(trip.getLatestLat())
+                    .lon(trip.getLatestLon())
+                    .speed(trip.getLatestSpeed())
+                    .heading(trip.getLatestHeading())
+                    .accuracy(trip.getLatestAccuracy())
+                    .trackingStatus(trip.getTrackingStatus())
+                    .routeProgressMeters(trip.getRouteProgressMeters())
+                    .currentSegmentIndex(trip.getCurrentSegmentIndex())
+                    .routeDeviationStatus(trip.getRouteDeviationStatus())
+                    .lastUpdatedAt(trip.getLastUpdatedAt())
+                    .sequenceNumber(trip.getLastSequenceNumber())
+                    .trackingSessionId(trip.getTrackingSessionId())
+                    .accepted(true)
+                    .build());
+        }
     }
 
     @MessageMapping("/pickup/request")

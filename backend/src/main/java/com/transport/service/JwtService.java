@@ -39,7 +39,11 @@ public class JwtService {
     void init() {
         String secret = appProperties.getJwt().getSecret();
         boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
-        if (secret == null || secret.length() < 32 || (isProd && secret.startsWith("change-me"))) {
+        boolean isWeakProdSecret = isProd && (secret == null
+                || secret.startsWith("change-me")
+                || secret.startsWith("dev-docker-secret")
+                || secret.startsWith("YOUR_"));
+        if (secret == null || secret.length() < 32 || isWeakProdSecret) {
             throw new IllegalStateException(
                     "JWT_SECRET must be configured with at least 32 characters (64+ recommended in production).");
         }

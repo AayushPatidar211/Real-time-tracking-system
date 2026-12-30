@@ -32,6 +32,9 @@ public interface PickupRequestRepository extends JpaRepository<PickupRequest, UU
     @Query("SELECT p FROM PickupRequest p WHERE p.status = 'PENDING' AND p.expiresAt < :now")
     List<PickupRequest> findExpiredPending(@Param("now") Instant now);
 
+    @Query("SELECT p FROM PickupRequest p JOIN FETCH p.passenger JOIN FETCH p.driver JOIN FETCH p.trip t JOIN FETCH t.bus JOIN FETCH t.route WHERE p.trip.id = :tripId AND p.status = :status")
+    List<PickupRequest> findByTripIdAndStatusWithDetails(@Param("tripId") UUID tripId, @Param("status") PickupRequestStatus status);
+
     @Modifying
     @Query("UPDATE PickupRequest p SET p.status = 'EXPIRED' WHERE p.trip.id = :tripId AND p.status = 'PENDING'")
     int expirePendingByTripId(@Param("tripId") UUID tripId);

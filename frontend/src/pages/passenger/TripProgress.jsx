@@ -1,9 +1,10 @@
-import { ArrowLeft, CheckCircle2, Circle, MapPin } from 'lucide-react';
+import { ArrowLeft, BusFront, CheckCircle2, Circle, MapPin } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { SkeletonCard } from '../../components/common/SkeletonCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useAuth } from '../../hooks/useAuth';
+import { useWebSocket } from '../../hooks/useWebSocket';
 import { extractErrorMessage } from '../../services/api';
 import { passengerService } from '../../services/passengerService';
 import { formatDistance } from '../../utils/formatters';
@@ -21,15 +22,17 @@ export function TripProgress() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const { isAuthenticated } = useAuth();
+  const { subscribe } = useWebSocket();
   const trackingIdParam = searchParams.get('trackingId');
   const tripIdParam = searchParams.get('tripId');
 
-  const [tracking, setTracking] = useState(location.state?.tracking || null);
-  const [loading, setLoading] = useState(!location.state?.tracking);
+  const initialStateTracking = location.state?.tracking || null;
+  const [tracking, setTracking] = useState(initialStateTracking);
+  const [loading, setLoading] = useState(!initialStateTracking);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (location.state?.tracking) return;
+    if (initialStateTracking) return undefined;
     const load = async () => {
       setLoading(true);
       const guestSaved = readGuestActiveTracking();
@@ -69,7 +72,66 @@ export function TripProgress() {
       }
     };
     load();
-  }, [trackingIdParam, tripIdParam, isAuthenticated, location.state?.tracking]);
+  }, [trackingIdParam, tripIdParam, isAuthenticated, initialStateTracking]);
+
+  // Real-time STOMP updates while the bus trip is ACTIVE
+  useEffect(() => {
+    if (!tracking?.tripId || tracking?.tripStatus !== 'ACTIVE') return undefined;
+
+    const unsubLoc = subscribe(`/topic/trip/${tracking.tripId}/location`, (evt) => {
+      if (!evt.accepted) return;
+      setTracking((prev) =>
+        prev
+          ? {
+              ...prev,
+              busLat: evt.lat,
+              busLon: evt.lon,
+              busSpeed: evt.speed,
+              gpsTrackingStatus: evt.trackingStatus,
+              busProgressMeters: evt.routeProgressMeters,
+              routeDeviationStatus: evt.routeDeviationStatus,
+              lastUpdatedAt: evt.lastUpdatedAt,
+            }
+          : prev
+      );
+    });
+
+    const unsubStatus = subscribe(`/topic/trip/${tracking.tripId}/status`, (evt) => {
+      setTracking((prev) =>
+        prev
+          ? {
+              ...prev,
+              tripStatus: evt.status,
+              interruptionReason: evt.interruptionReason,
+            }
+          : prev
+      );
+    });
+
+    const unsubTrackingStatus = subscribe(`/topic/trip/${tracking.tripId}/tracking-status`, (evt) => {
+      setTracking((prev) => (prev ? { ...prev, gpsTrackingStatus: evt.trackingStatus } : prev));
+    });
+
+    const unsubRoute = subscribe(`/topic/trip/${tracking.tripId}/route`, (evt) => {
+      setTracking((prev) =>
+        prev
+          ? {
+              ...prev,
+              routeVersion: evt.routeVersion,
+              routeCoordinates: evt.coordinates,
+              stops: evt.stops,
+            }
+          : prev
+      );
+    });
+
+    return () => {
+      unsubLoc();
+      unsubStatus();
+      unsubTrackingStatus();
+      unsubRoute();
+    };
+  }, [tracking?.tripId, tracking?.tripStatus, subscribe]);
 
   if (loading) return <SkeletonCard lines={6} />;
 
@@ -88,22 +150,33 @@ export function TripProgress() {
   const pickupProg = tracking.pickupProgressMeters || 0;
   const destProg = tracking.destinationProgressMeters || 0;
 
-  const timelineItems = [
+  const stopsBeforePickup = (tracking.stops || [])
+    .filter((s) => s.routeProgressMeters <= pickupProg - 50)
+    .map((s) => ({
+      label: `Stop ${s.stopOrder}: ${s.stopName}`,
+      progress: s.routeProgressMeters,
+      kind: 'APPROACHING_STOP',
+    }));
+
+  const stopsBetween = (tracking.stops || [])
+    .filter((s) => s.routeProgressMeters > pickupProg + 50 && s.routeProgressMeters < destProg - 50)
+    .map((s) => ({
+      label: `Stop ${s.stopOrder}: ${s.stopName}`,
+      progress: s.routeProgressMeters,
+      kind: 'STOP',
+    }));
+
+  const rawItems = [
+    ...stopsBeforePickup,
     {
-      label: `Pickup: ${tracking.pickupName}`,
+      label: `Your Pickup: ${tracking.pickupName}`,
       progress: pickupProg,
       kind: 'PICKUP',
       etaText: tracking.eta?.displayText,
     },
-    ...(tracking.stops || [])
-      .filter((s) => s.routeProgressMeters > pickupProg + 50 && s.routeProgressMeters < destProg - 50)
-      .map((s) => ({
-        label: `Stop ${s.stopOrder}: ${s.stopName}`,
-        progress: s.routeProgressMeters,
-        kind: 'STOP',
-      })),
+    ...stopsBetween,
     {
-      label: `Destination: ${tracking.passengerDestinationName}`,
+      label: `Your Destination: ${tracking.passengerDestinationName}`,
       progress: destProg,
       kind: 'DESTINATION',
       etaText:
@@ -111,7 +184,24 @@ export function TripProgress() {
           ? `Approx. ${tracking.eta.destinationEtaMinutes} mins from now`
           : null,
     },
-  ];
+  ].sort((a, b) => a.progress - b.progress);
+
+  // Insert a visual current-bus-location marker when the trip is active
+  const timelineItems = [...rawItems];
+  if (tracking.tripStatus === 'ACTIVE') {
+    const insertIdx = timelineItems.findIndex((item) => item.progress >= busProg);
+    const busItem = {
+      label: `Current Bus Location (${tracking.busName})`,
+      progress: busProg,
+      kind: 'BUS',
+      etaText: null,
+    };
+    if (insertIdx === -1) {
+      timelineItems.push(busItem);
+    } else {
+      timelineItems.splice(insertIdx, 0, busItem);
+    }
+  }
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -141,15 +231,26 @@ export function TripProgress() {
 
         <ol className="relative border-l-2 border-[#E2E8F0] ml-3 space-y-6">
           {timelineItems.map((item, idx) => {
-            const passed = busProg >= item.progress - 50;
+            const isBus = item.kind === 'BUS';
+            const passed = !isBus && busProg >= item.progress + 50;
+            const aheadDist = !isBus && item.progress > busProg ? item.progress - busProg : null;
+
             return (
-              <li key={idx} className="ml-6 relative">
+              <li key={`${item.kind}-${idx}-${item.label}`} className="ml-6 relative">
                 <span
                   className={`absolute -left-[33px] top-0.5 w-4 h-4 rounded-full flex items-center justify-center bg-white ${
-                    passed ? 'text-[#16A34A]' : item.kind === 'PICKUP' ? 'text-[#D97706]' : 'text-[#94A3B8]'
+                    isBus
+                      ? 'text-[#F5A623]'
+                      : passed
+                        ? 'text-[#16A34A]'
+                        : item.kind === 'PICKUP'
+                          ? 'text-[#D97706]'
+                          : 'text-[#94A3B8]'
                   }`}
                 >
-                  {passed ? (
+                  {isBus ? (
+                    <BusFront className="w-4 h-4" />
+                  ) : passed ? (
                     <CheckCircle2 className="w-4 h-4" />
                   ) : item.kind === 'PICKUP' ? (
                     <MapPin className="w-4 h-4" />
@@ -158,8 +259,26 @@ export function TripProgress() {
                   )}
                 </span>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-[#0F172A]">{item.label}</p>
-                  <span className="text-xs text-[#64748B]">{formatDistance(item.progress)}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className={`text-sm font-semibold ${isBus ? 'text-[#D97706]' : 'text-[#0F172A]'}`}>
+                      {item.label}
+                    </p>
+                    {passed && (
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                        Passed
+                      </span>
+                    )}
+                    {item.kind === 'APPROACHING_STOP' && !passed && (
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-[#D97706]">
+                        Before Pickup
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs text-[#64748B]">
+                    {aheadDist != null && aheadDist > 30
+                      ? `${formatDistance(aheadDist)} from bus (${formatDistance(item.progress)})`
+                      : formatDistance(item.progress)}
+                  </span>
                 </div>
                 {item.etaText && <p className="text-xs text-[#D97706] mt-0.5">{item.etaText}</p>}
               </li>

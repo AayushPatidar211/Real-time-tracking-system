@@ -29,27 +29,49 @@ export function AvailableBuses() {
 
   const [buses, setBuses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [, setRelativeTick] = useState(0);
   const [error, setError] = useState(null);
   const [startingTripId, setStartingTripId] = useState(null);
   const debounceRefreshRef = useRef(null);
 
-  const performSearch = useCallback(async () => {
-    if (!searchParams?.pickup || !searchParams?.destination) return;
-    setLoading(true);
+  const pickup = searchParams?.pickup;
+  const destination = searchParams?.destination;
+
+  const performSearch = useCallback(async ({ silent = false } = {}) => {
+    if (!pickup || !destination) return;
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
-      const results = await passengerService.searchBuses(searchParams.pickup, searchParams.destination);
+      const results = await passengerService.searchBuses(pickup, destination);
       setBuses(results || []);
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [searchParams?.pickup?.lat, searchParams?.pickup?.lon, searchParams?.destination?.lat, searchParams?.destination?.lon]);
+  }, [pickup, destination]);
 
   useEffect(() => {
     performSearch();
   }, [performSearch]);
+
+  // Keep Last Update timestamps fresh every 10 seconds
+  useEffect(() => {
+    const ticker = setInterval(() => setRelativeTick((n) => n + 1), 10000);
+    return () => clearInterval(ticker);
+  }, []);
+
+  // Gentle 25s background auto-refresh for guest passengers (paused when tab is hidden)
+  useEffect(() => {
+    if (isAuthenticated || !pickup || !destination) return undefined;
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      performSearch({ silent: true });
+    }, 25000);
+    return () => clearInterval(interval);
+  }, [isAuthenticated, pickup, destination, performSearch]);
 
   // Auto-refresh when backend pushes search invalidation events over STOMP (authenticated passengers)
   useEffect(() => {
@@ -57,7 +79,7 @@ export function AvailableBuses() {
     const unsub = subscribe('/user/queue/search-updates', () => {
       if (debounceRefreshRef.current) clearTimeout(debounceRefreshRef.current);
       debounceRefreshRef.current = setTimeout(() => {
-        performSearch();
+        performSearch({ silent: true });
       }, 1500);
     });
     return () => {

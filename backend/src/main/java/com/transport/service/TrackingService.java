@@ -289,11 +289,10 @@ public class TrackingService {
         List<ApprovedPickupPoint> approvedPoints =
                 approvedPickupPointRepository.findByRouteIdOrderByRouteProgressMetersAsc(route.getId());
 
-        double pickupProgress = projectPointProgress(pickupLat, pickupLon, segments, 0);
-        double destProgress = projectPointProgress(destLat, destLon, segments, 0);
-        if (destProgress <= pickupProgress) {
-            destProgress = route.getDistanceMeters();
-        }
+        double[] orderedProgress = resolveOrderedProgress(
+                pickupLat, pickupLon, destLat, destLon, segments, trip.getRouteProgressMeters(), route.getDistanceMeters());
+        double pickupProgress = orderedProgress[0];
+        double destProgress = orderedProgress[1];
 
         EtaEstimateDto eta = etaService.calculateEta(
                 trip, segments, stops, trip.getRouteProgressMeters(), pickupProgress, destProgress);
@@ -366,6 +365,63 @@ public class TrackingService {
                 .stops(stopDtos)
                 .approvedPickupPoints(pickupDtos)
                 .build();
+    }
+
+    private double[] resolveOrderedProgress(
+            double pickupLat,
+            double pickupLon,
+            double destLat,
+            double destLon,
+            List<RouteSegment> segments,
+            double busProgress,
+            double routeTotalDistance
+    ) {
+        if (segments.isEmpty()) {
+            return new double[]{0.0, routeTotalDistance};
+        }
+        double searchRadius = Math.max(appProperties.getTracking().getPickupMatchRadiusMeters(), 2500.0);
+        List<RouteMatchingService.SegmentProjection> pickupMinima =
+                routeMatchingService.findLocalMinimumProjections(pickupLat, pickupLon, segments, searchRadius);
+        List<RouteMatchingService.SegmentProjection> destMinima =
+                routeMatchingService.findLocalMinimumProjections(destLat, destLon, segments, searchRadius);
+
+        if (!pickupMinima.isEmpty() && !destMinima.isEmpty()) {
+            // Prefer earliest pair not yet passed by bus
+            for (var p : pickupMinima) {
+                if (p.progressMeters() + 120.0 < busProgress) {
+                    continue;
+                }
+                for (var d : destMinima) {
+                    if (d.progressMeters() >= p.progressMeters() + 100.0) {
+                        return new double[]{p.progressMeters(), d.progressMeters()};
+                    }
+                }
+            }
+            // Fallback to nearest valid ordered pair if bus already passed pickup
+            double bestCost = Double.MAX_VALUE;
+            double[] fallbackPair = null;
+            for (var p : pickupMinima) {
+                for (var d : destMinima) {
+                    if (d.progressMeters() >= p.progressMeters() + 100.0) {
+                        double cost = p.distanceMeters() + d.distanceMeters();
+                        if (cost < bestCost) {
+                            bestCost = cost;
+                            fallbackPair = new double[]{p.progressMeters(), d.progressMeters()};
+                        }
+                    }
+                }
+            }
+            if (fallbackPair != null) {
+                return fallbackPair;
+            }
+        }
+
+        double pickupProgress = projectPointProgress(pickupLat, pickupLon, segments, 0);
+        double destProgress = projectPointProgress(destLat, destLon, segments, 0);
+        if (destProgress <= pickupProgress) {
+            destProgress = routeTotalDistance;
+        }
+        return new double[]{pickupProgress, destProgress};
     }
 
     private double projectPointProgress(double lat, double lon, List<RouteSegment> segments, int startIndex) {

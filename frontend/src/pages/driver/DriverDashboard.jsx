@@ -46,20 +46,20 @@ export function DriverDashboard() {
       setBuses(busList || []);
       setRoutes((routeList || []).filter((r) => r.confirmed));
       setRecentTrips(historyPage?.content || []);
-      if (busList?.length && !selectedBusId) {
+      if (busList?.length) {
         const freeBus = busList.find((b) => !b.inActiveTrip) || busList[0];
-        setSelectedBusId(freeBus.id);
+        setSelectedBusId((prev) => prev || freeBus.id);
       }
       const confirmedRoutes = (routeList || []).filter((r) => r.confirmed);
-      if (confirmedRoutes.length && !selectedRouteId) {
-        setSelectedRouteId(confirmedRoutes[0].id);
+      if (confirmedRoutes.length) {
+        setSelectedRouteId((prev) => prev || confirmedRoutes[0].id);
       }
     } catch {
       // handled in UI states
     } finally {
       setLoadingData(false);
     }
-  }, [selectedBusId, selectedRouteId]);
+  }, []);
 
   useEffect(() => {
     loadDashboardData();

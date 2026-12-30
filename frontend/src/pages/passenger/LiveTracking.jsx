@@ -10,6 +10,7 @@ import { useWebSocket } from '../../hooks/useWebSocket';
 import { extractErrorMessage } from '../../services/api';
 import { locationApiService, passengerService, pickupService } from '../../services/passengerService';
 import { formatDistance, formatRelativeTime, formatSpeed } from '../../utils/formatters';
+import { haversineMeters } from '../../utils/geoUtils';
 
 function readGuestActiveTracking() {
   try {
@@ -29,8 +30,10 @@ export function LiveTracking() {
 
   const trackingIdParam = searchParams.get('trackingId');
   const tripIdParam = searchParams.get('tripId');
-  const [tracking, setTracking] = useState(location.state?.tracking || null);
-  const [loading, setLoading] = useState(!location.state?.tracking);
+  const initialStateTracking = location.state?.tracking || null;
+  const [tracking, setTracking] = useState(initialStateTracking);
+  const [loading, setLoading] = useState(!initialStateTracking);
+  const [, setRelativeTick] = useState(0);
   const [error, setError] = useState(null);
   const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
   const [pickupModalOpen, setPickupModalOpen] = useState(false);
@@ -39,9 +42,22 @@ export function LiveTracking() {
   const [walkingInfo, setWalkingInfo] = useState(null);
   const [busy, setBusy] = useState(false);
   const lastEtaRefreshRef = useRef(0);
+  const hasTrackingRef = useRef(Boolean(initialStateTracking));
 
-  const loadTracking = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    hasTrackingRef.current = Boolean(tracking);
+  }, [tracking]);
+
+  // Keep relative GPS timestamps updating smoothly every 10 seconds
+  useEffect(() => {
+    const ticker = setInterval(() => setRelativeTick((n) => n + 1), 10000);
+    return () => clearInterval(ticker);
+  }, []);
+
+  const loadTracking = useCallback(async ({ background = false } = {}) => {
+    if (!background && !hasTrackingRef.current) {
+      setLoading(true);
+    }
     setError(null);
     const guestSaved = readGuestActiveTracking();
 
@@ -100,12 +116,13 @@ export function LiveTracking() {
   }, [trackingIdParam, tripIdParam, isAuthenticated]);
 
   useEffect(() => {
-    loadTracking();
+    loadTracking({ background: Boolean(initialStateTracking) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadTracking]);
 
-  // Live STOMP subscriptions
+  // Live STOMP subscriptions (only subscribe while trip is ACTIVE)
   useEffect(() => {
-    if (!tracking?.tripId) return;
+    if (!tracking?.tripId || tracking?.tripStatus !== 'ACTIVE') return undefined;
 
     const unsubLoc = subscribe(`/topic/trip/${tracking.tripId}/location`, (evt) => {
       if (!evt.accepted) return;
@@ -183,14 +200,24 @@ export function LiveTracking() {
       );
     });
 
+    const unsubPickup = isAuthenticated
+      ? subscribe('/user/queue/pickup-requests', (evt) => {
+          if (evt?.tripId === tracking.tripId) {
+            setPickupSent(evt);
+          }
+        })
+      : () => {};
+
     return () => {
       unsubLoc();
       unsubStatus();
       unsubTrackingStatus();
       unsubRoute();
+      unsubPickup();
     };
   }, [
     tracking?.tripId,
+    tracking?.tripStatus,
     tracking?.trackingId,
     tracking?.pickupLat,
     tracking?.pickupLon,
@@ -246,16 +273,47 @@ export function LiveTracking() {
 
   const handleLoadWalkingRoute = async () => {
     if (!tracking) return;
+    setError(null);
+
+    const candidates = [
+      ...(tracking.stops || []).map((s) => ({ lat: s.lat, lon: s.lon, name: s.stopName })),
+      ...(tracking.approvedPickupPoints || []).map((p) => ({ lat: p.lat, lon: p.lon, name: p.locationName })),
+    ].filter((pt) => pt.lat != null && pt.lon != null);
+
+    if (candidates.length === 0) {
+      setWalkingInfo({
+        noRouteNeeded: true,
+        message: 'No designated stop markers found nearby—board directly from your selected pickup location.',
+      });
+      return;
+    }
+
+    let nearest = null;
+    let nearestDist = Infinity;
+    for (const pt of candidates) {
+      const d = haversineMeters(tracking.pickupLat, tracking.pickupLon, pt.lat, pt.lon);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearest = pt;
+      }
+    }
+
+    if (!nearest || nearestDist < 20) {
+      setWalkingInfo({
+        noRouteNeeded: true,
+        stopName: nearest?.name || tracking.pickupName,
+        distanceMeters: Math.round(nearestDist),
+        message: `You are already at ${nearest?.name || tracking.pickupName} (< 20 m away).`,
+      });
+      return;
+    }
+
     try {
-      const nearestStop = tracking.stops?.[0];
-      const target = nearestStop
-        ? { lat: nearestStop.lat, lon: nearestStop.lon, name: nearestStop.stopName }
-        : { lat: tracking.pickupLat, lon: tracking.pickupLon, name: tracking.pickupName };
       const walk = await locationApiService.walkingRoute(
         { lat: tracking.pickupLat, lon: tracking.pickupLon, name: tracking.pickupName },
-        target
+        nearest
       );
-      setWalkingInfo(walk);
+      setWalkingInfo({ ...walk, stopName: nearest.name });
     } catch (err) {
       setError(extractErrorMessage(err));
     }
@@ -389,6 +447,7 @@ export function LiveTracking() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8">
           <LiveTrackingMap
+            tripKey={tracking.tripId}
             routeCoordinates={tracking.routeCoordinates}
             busLocation={
               !trackingUnavailable && tracking.busLat != null && tracking.busLon != null
@@ -495,8 +554,15 @@ export function LiveTracking() {
 
             {walkingInfo && (
               <div className="text-xs bg-amber-50 text-[#0F172A] rounded-lg p-3">
-                Walking distance: <strong>{formatDistance(walkingInfo.distanceMeters)}</strong> (~
-                {Math.max(1, Math.round((walkingInfo.estimatedDurationSeconds || 60) / 60))} min walk)
+                {walkingInfo.noRouteNeeded ? (
+                  <span>{walkingInfo.message}</span>
+                ) : (
+                  <span>
+                    Walk to <strong>{walkingInfo.stopName}</strong>:{' '}
+                    <strong>{formatDistance(walkingInfo.distanceMeters)}</strong> (~
+                    {Math.max(1, Math.round((walkingInfo.estimatedDurationSeconds || 60) / 60))} min walk)
+                  </span>
+                )}
               </div>
             )}
           </div>

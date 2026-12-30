@@ -23,6 +23,12 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     boolean existsByBusIdAndStatus(UUID busId, TripStatus status);
 
+    boolean existsByRouteIdAndStatus(UUID routeId, TripStatus status);
+
+    boolean existsByBusId(UUID busId);
+
+    boolean existsByRouteId(UUID routeId);
+
     @Query("SELECT t FROM Trip t JOIN FETCH t.bus JOIN FETCH t.route JOIN FETCH t.driver WHERE t.id = :id")
     Optional<Trip> findByIdWithDetails(@Param("id") UUID id);
 

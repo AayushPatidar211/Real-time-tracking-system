@@ -4,8 +4,8 @@ test.describe('Real-Time Public Transport E2E', () => {
   test('landing page renders role entry points without admin portal', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('Real-Time Public Transport Tracking System')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Continue as Driver' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Continue as Passenger' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Find My Bus' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Driver Portal' }).first()).toBeVisible();
     await expect(page.getByText('Admin')).toHaveCount(0);
   });
 

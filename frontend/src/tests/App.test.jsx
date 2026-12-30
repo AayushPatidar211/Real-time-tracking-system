@@ -48,6 +48,7 @@ describe('UI Components', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: /The Smarter Way to Travel by Local Bus/i })
     ).toBeInTheDocument();
+    expect(screen.getAllByAltText('YATRIO logo').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /Find My Bus/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /Driver Portal/i }).length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { level: 3, name: /Real-Time GPS & Road ETAs/i })).toBeInTheDocument();

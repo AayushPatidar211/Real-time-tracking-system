@@ -159,7 +159,7 @@ public class TripService {
         trip = tripRepository.save(trip);
 
         endActivePassengerTrackingForTrip(tripId, now, "Bus trip completed by driver");
-        pickupRequestRepository.expirePendingByTripId(tripId);
+        expireAndNotifyPendingPickups(tripId, now);
 
         eventPublisher.publishStatus(tripId, TripStatusEvent.builder()
                 .tripId(tripId)
@@ -192,7 +192,7 @@ public class TripService {
         trip = tripRepository.save(trip);
 
         endActivePassengerTrackingForTrip(tripId, now, "Bus trip interrupted: " + request.getReason().trim());
-        pickupRequestRepository.expirePendingByTripId(tripId);
+        expireAndNotifyPendingPickups(tripId, now);
 
         eventPublisher.publishStatus(tripId, TripStatusEvent.builder()
                 .tripId(tripId)
@@ -263,6 +263,24 @@ public class TripService {
         }
         if (!activeTrackings.isEmpty()) {
             trackingHistoryRepository.saveAll(activeTrackings);
+        }
+    }
+
+    private void expireAndNotifyPendingPickups(UUID tripId, Instant now) {
+        List<PickupRequest> pending = pickupRequestRepository
+                .findByTripIdAndStatusWithDetails(tripId, PickupRequestStatus.PENDING);
+        if (pending.isEmpty()) {
+            return;
+        }
+        for (PickupRequest pr : pending) {
+            pr.setStatus(PickupRequestStatus.EXPIRED);
+            pr.setRespondedAt(now);
+        }
+        pickupRequestRepository.saveAll(pending);
+        for (PickupRequest pr : pending) {
+            PickupRequestResponse event = PickupService.mapToResponse(pr);
+            eventPublisher.sendPickupRequestEvent(pr.getPassenger().getId(), event);
+            eventPublisher.sendPickupRequestEvent(pr.getDriver().getId(), event);
         }
     }
 

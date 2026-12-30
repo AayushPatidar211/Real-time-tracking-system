@@ -1,10 +1,12 @@
 package com.transport.service;
 
+import com.transport.config.AppProperties;
 import com.transport.dto.request.CreatePickupRequestDto;
 import com.transport.dto.request.RespondPickupRequestDto;
 import com.transport.dto.response.PageResponse;
 import com.transport.dto.response.PickupRequestResponse;
 import com.transport.entity.PickupRequest;
+import com.transport.entity.RouteSegment;
 import com.transport.entity.Trip;
 import com.transport.entity.User;
 import com.transport.enums.PickupRequestStatus;
@@ -15,6 +17,7 @@ import com.transport.exception.ConflictException;
 import com.transport.exception.ForbiddenException;
 import com.transport.exception.ResourceNotFoundException;
 import com.transport.repository.PickupRequestRepository;
+import com.transport.repository.RouteSegmentRepository;
 import com.transport.repository.TripRepository;
 import com.transport.repository.UserRepository;
 import com.transport.util.GeometryUtils;
@@ -27,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -39,6 +43,9 @@ public class PickupService {
     private final PickupRequestRepository pickupRequestRepository;
     private final TripRepository tripRepository;
     private final UserRepository userRepository;
+    private final RouteSegmentRepository routeSegmentRepository;
+    private final RouteMatchingService routeMatchingService;
+    private final AppProperties appProperties;
     private final TripEventPublisher eventPublisher;
 
     @Transactional
@@ -51,6 +58,30 @@ public class PickupService {
 
         if (trip.getStatus() != TripStatus.ACTIVE) {
             throw new BadRequestException("Cannot send a pickup request for an inactive trip", "TRIP_NOT_ACTIVE");
+        }
+
+        if (!GeometryUtils.isValidCoordinate(request.getLat(), request.getLon())) {
+            throw new BadRequestException("Valid pickup coordinates are required", "INVALID_COORDINATES");
+        }
+
+        double pickupRadius = appProperties.getTracking().getPickupMatchRadiusMeters();
+        List<RouteSegment> segments = routeSegmentRepository
+                .findByRouteIdOrderBySegmentOrderAsc(trip.getRoute().getId());
+        if (!segments.isEmpty()) {
+            List<RouteMatchingService.SegmentProjection> projections = routeMatchingService
+                    .findLocalMinimumProjections(request.getLat(), request.getLon(), segments, pickupRadius);
+            if (projections.isEmpty()) {
+                throw new BadRequestException(
+                        "Requested pickup location is outside the route corridor.",
+                        "PICKUP_OUT_OF_ROUTE_RANGE");
+            }
+            boolean hasUpcomingPass = projections.stream()
+                    .anyMatch(proj -> proj.progressMeters() + 120.0 >= trip.getRouteProgressMeters());
+            if (!hasUpcomingPass) {
+                throw new BadRequestException(
+                        "The bus has already passed your requested pickup location.",
+                        "PICKUP_OUT_OF_ROUTE_RANGE");
+            }
         }
 
         if (pickupRequestRepository.findByTripIdAndPassengerIdAndStatus(
@@ -141,6 +172,10 @@ public class PickupService {
     }
 
     public PickupRequestResponse toResponse(PickupRequest pr) {
+        return mapToResponse(pr);
+    }
+
+    public static PickupRequestResponse mapToResponse(PickupRequest pr) {
         Trip trip = pr.getTrip();
         return PickupRequestResponse.builder()
                 .id(pr.getId())

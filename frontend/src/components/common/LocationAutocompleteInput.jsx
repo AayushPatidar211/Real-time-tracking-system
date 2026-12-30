@@ -19,12 +19,25 @@ export function LocationAutocompleteInput({
   const [error, setError] = useState(null);
   const wrapperRef = useRef(null);
   const debounceRef = useRef(null);
+  const abortRef = useRef(null);
+  const requestSeqRef = useRef(0);
+  const prevValueRef = useRef(value);
 
   useEffect(() => {
-    if (value?.name && value.name !== query) {
-      setQuery(value.name);
-    }
-  }, [value?.name]);
+    const prevValue = prevValueRef.current;
+    prevValueRef.current = value;
+
+    const timer = setTimeout(() => {
+      if (value?.name && value.name !== query) {
+        setQuery(value.name);
+      } else if (!value && prevValue) {
+        setQuery('');
+        setSuggestions([]);
+        setOpen(false);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [value, query]);
 
   useEffect(() => {
     const handleOutside = (e) => {
@@ -33,7 +46,11 @@ export function LocationAutocompleteInput({
       }
     };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, []);
 
   const handleChange = (e) => {
@@ -45,28 +62,47 @@ export function LocationAutocompleteInput({
     }
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (abortRef.current) abortRef.current.abort();
     if (text.trim().length < 2) {
+      requestSeqRef.current += 1;
+      setLoading(false);
       setSuggestions([]);
       setOpen(false);
       return;
     }
 
+    const reqId = ++requestSeqRef.current;
     debounceRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortRef.current = controller;
       setLoading(true);
       try {
-        const results = await locationApiService.autocomplete(text.trim(), biasLat, biasLon);
+        const results = await locationApiService.autocomplete(
+          text.trim(),
+          biasLat,
+          biasLon,
+          controller.signal
+        );
+        if (reqId !== requestSeqRef.current) return;
         setSuggestions(results || []);
         setOpen(true);
-      } catch {
+      } catch (err) {
+        if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return;
+        if (reqId !== requestSeqRef.current) return;
         setError('Could not fetch location suggestions. Check connection or Geoapify config.');
         setSuggestions([]);
       } finally {
-        setLoading(false);
+        if (reqId === requestSeqRef.current) {
+          setLoading(false);
+        }
       }
     }, 350);
   };
 
   const handlePick = (place) => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (abortRef.current) abortRef.current.abort();
+    requestSeqRef.current += 1;
     const name = place.formattedAddress || place.name;
     setQuery(name);
     setOpen(false);
@@ -79,9 +115,13 @@ export function LocationAutocompleteInput({
   };
 
   const handleClear = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (abortRef.current) abortRef.current.abort();
+    requestSeqRef.current += 1;
     setQuery('');
     setSuggestions([]);
     setOpen(false);
+    setLoading(false);
     onSelect(null);
   };
 

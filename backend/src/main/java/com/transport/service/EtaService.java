@@ -27,7 +27,7 @@ public class EtaService {
 
     @Cacheable(
             value = CacheConfig.CACHE_ETA,
-            key = "#trip.id + ':' + #trip.routeVersion + ':' + T(java.lang.Math).round(#busProgressMeters / 50.0) + ':' + T(java.lang.Math).round(#pickupProgressMeters / 50.0) + ':' + T(java.lang.Math).round(#destinationProgressMeters / 50.0) + ':' + #trip.trackingStatus + ':' + #trip.routeDeviationStatus"
+            key = "#trip.id + ':' + #trip.routeVersion + ':' + T(java.lang.Math).round(#busProgressMeters / 50.0) + ':' + T(java.lang.Math).round(#pickupProgressMeters / 50.0) + ':' + T(java.lang.Math).round(#destinationProgressMeters / 50.0) + ':' + #trip.trackingStatus + ':' + #trip.routeDeviationStatus + ':' + (#trip.latestSpeed != null ? T(java.lang.Math).round(#trip.latestSpeed / 2.0) : 'na') + ':' + #root.target.isAccuracyValid(#trip)"
     )
     public EtaEstimateDto calculateEta(
             Trip trip,
@@ -69,18 +69,15 @@ public class EtaService {
         double plannedStopDelayToPickup = sumPlannedStopDelays(stops, busProgressMeters, pickupProgressMeters);
         double plannedStopDelayToDest = sumPlannedStopDelays(stops, busProgressMeters, destinationProgressMeters);
 
-        double baselinePickupSeconds = toPickup.durationSeconds() + plannedStopDelayToPickup;
-        double baselineDestSeconds = toDestination.durationSeconds() + plannedStopDelayToDest;
-
         boolean stationary = isBusStationary(trip);
         boolean delayed = trip.getTrackingStatus() == TrackingStatus.DELAYED;
         boolean slightDeviation = trip.getRouteDeviationStatus() == RouteDeviationStatus.SLIGHT_DEVIATION;
 
         double adjustedPickupSeconds = adjustWithObservedSpeed(
-                toPickup.distanceMeters(), baselinePickupSeconds, trip.getLatestSpeed(), stationary)
+                toPickup.distanceMeters(), toPickup.durationSeconds(), trip.getLatestSpeed(), stationary)
                 + plannedStopDelayToPickup;
         double adjustedDestSeconds = adjustWithObservedSpeed(
-                toDestination.distanceMeters(), baselineDestSeconds, trip.getLatestSpeed(), stationary)
+                toDestination.distanceMeters(), toDestination.durationSeconds(), trip.getLatestSpeed(), stationary)
                 + plannedStopDelayToDest;
 
         // Avoid displaying 0 if still approaching (> 50m away)
@@ -187,20 +184,34 @@ public class EtaService {
         return 0.65 * baselineDurationSeconds + 0.35 * observedDuration;
     }
 
+    public boolean isAccuracyValid(Trip trip) {
+        return trip == null
+                || trip.getLatestAccuracy() == null
+                || trip.getLatestAccuracy() <= appProperties.getTracking().getMaxAccuracyMeters();
+    }
+
     private boolean isBusStationary(Trip trip) {
-        if (trip.getLatestSpeed() != null && trip.getLatestSpeed() < 0.5) {
-            return true;
-        }
         List<LocationHistory> recent = locationHistoryRepository.findTop10ByTripIdOrderByRecordedAtDesc(trip.getId());
-        if (recent.size() >= 3) {
-            LocationHistory newest = recent.get(0);
-            LocationHistory older = recent.get(Math.min(2, recent.size() - 1));
-            double movedMeters = GeometryUtils.haversineMeters(
-                    newest.getLocation().getY(), newest.getLocation().getX(),
-                    older.getLocation().getY(), older.getLocation().getX());
-            return movedMeters < 15.0;
+        if (recent.size() < 2) {
+            return false;
         }
-        return false;
+        LocationHistory newest = recent.get(0);
+        LocationHistory older = recent.get(Math.min(2, recent.size() - 1));
+        double movedMeters = GeometryUtils.haversineMeters(
+                newest.getLocation().getY(), newest.getLocation().getX(),
+                older.getLocation().getY(), older.getLocation().getX());
+        if (movedMeters > 15.0) {
+            return false;
+        }
+        int lowSpeedSamples = 0;
+        int inspected = Math.min(3, recent.size());
+        for (int i = 0; i < inspected; i++) {
+            Double spd = recent.get(i).getSpeed();
+            if (spd != null && spd < 0.5) {
+                lowSpeedSamples++;
+            }
+        }
+        return lowSpeedSamples >= 2 || (recent.size() >= 3 && movedMeters < 15.0);
     }
 
     private EtaEstimateDto unavailable(String reason, double remainingToPickup, double remainingToDest) {

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, Mail, User } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
@@ -59,6 +59,15 @@ export function ProfilePage() {
       mobileNumber: user?.mobileNumber || '',
     },
   });
+
+  useEffect(() => {
+    if (user) {
+      profileForm.reset({
+        fullName: user.fullName || '',
+        mobileNumber: user.mobileNumber || '',
+      });
+    }
+  }, [user, profileForm]);
 
   const passwordForm = useForm({
     resolver: zodResolver(passwordSchema),

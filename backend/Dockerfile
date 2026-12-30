@@ -14,6 +14,8 @@ RUN ./mvnw package -DskipTests -B
 FROM eclipse-temurin:21-jre-alpine AS runtime
 WORKDIR /app
 
+RUN apk add --no-cache ca-certificates && update-ca-certificates
+
 RUN addgroup -S transport && adduser -S transport -G transport
 USER transport:transport
 

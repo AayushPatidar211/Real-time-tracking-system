@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatedHeadingH3 } from '../components/common/AnimatedHeadingH3';
 import { AnimatedStepper, Step } from '../components/common/AnimatedStepper';
+import { BrandLogo } from '../components/common/BrandLogo';
 import { RevealOnScroll } from '../components/common/RevealOnScroll';
 import { useAuth } from '../hooks/useAuth';
 
@@ -114,12 +115,10 @@ const CAPABILITY_HIGHLIGHTS = [
 
 function BrandMark({ light = false }) {
   return (
-    <span
-      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${light ? 'bg-white text-[#F5A623]' : 'bg-[#F5A623] text-white'
-        }`}
-    >
-      <BusFront className="w-4 h-4" />
-    </span>
+    <BrandLogo
+      className={light ? 'w-8 h-8 shadow-xs' : 'w-9 h-9'}
+      alt="YATRIO logo"
+    />
   );
 }
 
