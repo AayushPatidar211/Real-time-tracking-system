@@ -105,4 +105,15 @@ describe('DriverDashboard & ErrorBoundary', () => {
 
     consoleSpy.mockRestore();
   });
+
+  it('shows Manage Bus when driver already has an active bus and Add Bus when fleet is empty', async () => {
+    renderDriverDashboard({ isOnline: true });
+    const manageLink = await screen.findByRole('link', { name: /Manage Bus/i });
+    expect(manageLink).toHaveAttribute('href', '/driver/buses');
+
+    vi.spyOn(busService, 'getMyBuses').mockResolvedValueOnce([]);
+    renderDriverDashboard({ isOnline: true });
+    const addLink = await screen.findByRole('link', { name: /Add Bus/i });
+    expect(addLink).toHaveAttribute('href', '/driver/buses/new');
+  });
 });

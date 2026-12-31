@@ -103,22 +103,34 @@ export function DriverDashboard() {
     }
   };
 
+  const hasActiveBus = buses.length >= 1;
+
   return (
     <div className="space-y-6">
       {/* Welcome Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-[#0F172A]">Welcome, {user?.fullName}</h1>
-          <p className="text-sm text-[#64748B]">Manage your registered buses, confirmed routes, and live GPS trips.</p>
+          <p className="text-sm text-[#64748B]">Manage your registered bus, confirmed routes, and live GPS trips.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            to="/driver/buses/new"
-            className="inline-flex items-center gap-1.5 px-4 h-10 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A]"
-          >
-            <Plus className="w-4 h-4" />
-            Add Bus
-          </Link>
+          {hasActiveBus ? (
+            <Link
+              to="/driver/buses"
+              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A]"
+            >
+              <Bus className="w-4 h-4" />
+              Manage Bus
+            </Link>
+          ) : (
+            <Link
+              to="/driver/buses/new"
+              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A]"
+            >
+              <Plus className="w-4 h-4" />
+              Add Bus
+            </Link>
+          )}
           <Link
             to="/driver/routes/new"
             className="inline-flex items-center gap-1.5 px-4 h-10 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold"

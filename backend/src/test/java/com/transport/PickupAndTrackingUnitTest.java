@@ -1,8 +1,10 @@
 package com.transport;
 
 import com.transport.config.AppProperties;
+import com.transport.dto.request.BusRequest;
 import com.transport.dto.request.CreatePickupRequestDto;
 import com.transport.dto.request.StartPassengerTrackingRequest;
+import com.transport.dto.response.BusResponse;
 import com.transport.dto.response.EtaEstimateDto;
 import com.transport.dto.response.PassengerTrackingResponse;
 import com.transport.entity.*;
@@ -211,6 +213,63 @@ class PickupAndTrackingUnitTest {
         assertThat(route.isDeleted()).isTrue();
         assertThat(route.getDeletedAt()).isNotNull();
         verify(routeRepository).save(route);
+    }
+
+    @Test
+    void driverCanRegisterOneActiveBusAndReRegisterOnlyAfterSoftDelete() {
+        UUID driverId = UUID.randomUUID();
+        User driver = User.builder().id(driverId).fullName("Ramesh Sharma").role(UserRole.DRIVER).build();
+        when(userRepository.findById(driverId)).thenReturn(Optional.of(driver));
+
+        BusRequest firstReq = new BusRequest();
+        firstReq.setBusName("Malwa Express");
+        firstReq.setRegistrationNumber("MP09AB1234");
+
+        BusRequest secondReq = new BusRequest();
+        secondReq.setBusName("City Shuttle");
+        secondReq.setRegistrationNumber("MP13CD5678");
+
+        UUID firstBusId = UUID.randomUUID();
+        when(busRepository.existsByDriverIdAndDeletedFalse(driverId)).thenReturn(false);
+        when(busRepository.existsByRegistrationNumberAndDeletedFalse("MP09AB1234")).thenReturn(false);
+        when(busRepository.save(any(Bus.class))).thenAnswer(inv -> {
+            Bus saved = inv.getArgument(0);
+            if (saved.getId() == null) {
+                saved.setId(firstBusId);
+            }
+            return saved;
+        });
+
+        BusResponse firstCreated = busService.createBus(driverId, firstReq);
+        assertThat(firstCreated.getId()).isEqualTo(firstBusId);
+        assertThat(firstCreated.getRegistrationNumber()).isEqualTo("MP09AB1234");
+
+        // Second bus blocked while first bus is active
+        when(busRepository.existsByDriverIdAndDeletedFalse(driverId)).thenReturn(true);
+        assertThatThrownBy(() -> busService.createBus(driverId, secondReq))
+                .isInstanceOf(ConflictException.class)
+                .extracting("code")
+                .isEqualTo("DRIVER_BUS_LIMIT_REACHED");
+
+        // Soft-delete first bus, then allow new registration
+        Bus activeBus = Bus.builder()
+                .id(firstBusId)
+                .driver(driver)
+                .busName("Malwa Express")
+                .registrationNumber("MP09AB1234")
+                .deleted(false)
+                .build();
+        when(busRepository.findByIdAndDriverIdAndDeletedFalse(firstBusId, driverId))
+                .thenReturn(Optional.of(activeBus));
+        when(tripRepository.existsByBusIdAndStatus(firstBusId, TripStatus.ACTIVE)).thenReturn(false);
+
+        busService.deleteBus(driverId, firstBusId);
+        assertThat(activeBus.isDeleted()).isTrue();
+
+        when(busRepository.existsByDriverIdAndDeletedFalse(driverId)).thenReturn(false);
+        when(busRepository.existsByRegistrationNumberAndDeletedFalse("MP13CD5678")).thenReturn(false);
+        BusResponse reCreated = busService.createBus(driverId, secondReq);
+        assertThat(reCreated.getRegistrationNumber()).isEqualTo("MP13CD5678");
     }
 
     private RouteSegment seg(Route r, int order, double lat1, double lon1, double lat2, double lon2, double startM, double endM) {

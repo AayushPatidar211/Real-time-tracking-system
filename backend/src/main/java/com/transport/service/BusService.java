@@ -32,6 +32,11 @@ public class BusService {
     public BusResponse createBus(UUID driverId, BusRequest request) {
         User driver = userRepository.findById(driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Driver account not found", "USER_NOT_FOUND"));
+        if (busRepository.existsByDriverIdAndDeletedFalse(driverId)) {
+            throw new ConflictException(
+                    "You can only register one active bus at a time. Please delete your existing bus before adding a new one.",
+                    "DRIVER_BUS_LIMIT_REACHED");
+        }
         String normalizedReg = IndianRegistrationValidator.normalizeAndValidate(request.getRegistrationNumber());
         if (busRepository.existsByRegistrationNumberAndDeletedFalse(normalizedReg)) {
             throw new ConflictException(

@@ -14,4 +14,6 @@ public interface BusRepository extends JpaRepository<Bus, UUID> {
     Optional<Bus> findByIdAndDriverIdAndDeletedFalse(UUID id, UUID driverId);
 
     boolean existsByRegistrationNumberAndDeletedFalse(String registrationNumber);
+
+    boolean existsByDriverIdAndDeletedFalse(UUID driverId);
 }

@@ -8,11 +8,13 @@ import com.transport.controller.BusController;
 import com.transport.controller.LocationController;
 import com.transport.controller.PassengerController;
 import com.transport.controller.PickupController;
+import com.transport.dto.response.BusResponse;
 import com.transport.dto.response.PassengerTrackingResponse;
 import com.transport.entity.User;
 import com.transport.enums.PassengerTrackingStatus;
 import com.transport.enums.TripStatus;
 import com.transport.enums.UserRole;
+import com.transport.exception.ConflictException;
 import com.transport.security.JwtAuthenticationFilter;
 import com.transport.security.RateLimitFilter;
 import com.transport.security.RestAccessDeniedHandler;
@@ -165,5 +167,39 @@ class AuthAndBusSecurityMockMvcTest {
 
         mockMvc.perform(post("/api/v1/auth/forgot-password"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldReturn201OnFirstBusAnd409WhenDriverAlreadyHasActiveBus() throws Exception {
+        User driver = User.builder().id(UUID.randomUUID()).mobileNumber("+919876543211").role(UserRole.DRIVER).build();
+        String driverToken = jwtService.generateAccessToken(driver);
+
+        when(busService.createBus(any(), any()))
+                .thenReturn(BusResponse.builder()
+                        .id(UUID.randomUUID())
+                        .driverId(driver.getId())
+                        .busName("Malwa Express")
+                        .registrationNumber("MP09AB1234")
+                        .build())
+                .thenThrow(new ConflictException(
+                        "You can only register one active bus at a time. Please delete your existing bus before adding a new one.",
+                        "DRIVER_BUS_LIMIT_REACHED"));
+
+        mockMvc.perform(post("/api/v1/buses")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"busName\":\"Malwa Express\",\"registrationNumber\":\"MP09AB1234\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true));
+
+        mockMvc.perform(post("/api/v1/buses")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + driverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"busName\":\"City Shuttle\",\"registrationNumber\":\"MP13CD5678\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("DRIVER_BUS_LIMIT_REACHED"))
+                .andExpect(jsonPath("$.message").value(
+                        "You can only register one active bus at a time. Please delete your existing bus before adding a new one."));
     }
 }

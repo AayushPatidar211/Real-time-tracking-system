@@ -66,21 +66,46 @@ export function MyBuses() {
     }
   };
 
+  const hasActiveBus = buses.length >= 1;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-[#0F172A]">My Buses</h1>
-          <p className="text-sm text-[#64748B]">Register and manage your buses. Vehicles in an active trip are locked from editing.</p>
+          <p className="text-sm text-[#64748B]">
+            Register and manage your bus (1 active bus per driver). Vehicles in an active trip are locked from editing.
+          </p>
         </div>
-        <Link
-          to="/driver/buses/new"
-          className="inline-flex items-center gap-2 px-4 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold"
-        >
-          <Plus className="w-4 h-4" />
-          Add Bus
-        </Link>
+        {hasActiveBus ? (
+          <button
+            type="button"
+            disabled
+            title="Only 1 bus allowed at a time. Delete your current bus to add a new one."
+            className="inline-flex items-center gap-2 px-4 h-11 rounded-lg bg-[#F5A623] text-white text-sm font-semibold opacity-50 cursor-not-allowed"
+          >
+            <Plus className="w-4 h-4" />
+            Add Bus
+          </button>
+        ) : (
+          <Link
+            to="/driver/buses/new"
+            className="inline-flex items-center gap-2 px-4 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold"
+          >
+            <Plus className="w-4 h-4" />
+            Add Bus
+          </Link>
+        )}
       </div>
+
+      {hasActiveBus && (
+        <div
+          role="status"
+          className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-2.5 text-sm"
+        >
+          You can register 1 bus at a time. Edit your current bus or delete it to add a different one.
+        </div>
+      )}
 
       {error && (
         <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-[#DC2626]">{error}</div>
