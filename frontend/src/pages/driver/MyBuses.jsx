@@ -49,11 +49,13 @@ export function MyBuses() {
   };
 
   const handleDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || actionBusy) return;
+    const deletedId = deleteTarget.id;
     setActionBusy(true);
     setError(null);
     try {
-      await busService.deleteBus(deleteTarget.id);
+      await busService.deleteBus(deletedId);
+      setBuses((prev) => prev.filter((b) => b.id !== deletedId));
       setDeleteTarget(null);
       await load();
     } catch (err) {
@@ -150,9 +152,9 @@ export function MyBuses() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {buses.map((bus) => (
             <div key={bus.id} className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-semibold text-[#0F172A]">{bus.busName}</h3>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-[#0F172A] break-words">{bus.busName}</h3>
                   <p className="text-sm font-mono text-[#D97706] font-semibold mt-0.5">{bus.registrationNumber}</p>
                 </div>
                 {bus.inActiveTrip ? (
@@ -198,7 +200,7 @@ export function MyBuses() {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         title="Delete Bus"
-        message={`Remove ${deleteTarget?.busName} (${deleteTarget?.registrationNumber}) from your fleet?`}
+        message={`Remove ${deleteTarget?.busName} (${deleteTarget?.registrationNumber}) from your fleet? Past trip history will remain preserved.`}
         confirmLabel="Delete Bus"
         danger
         loading={actionBusy}

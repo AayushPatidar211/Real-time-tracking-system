@@ -40,9 +40,9 @@ export function StatusBadge({ status, label }) {
   const cls = STYLES[key] || 'bg-slate-100 text-slate-700 border-slate-200';
   const text = label || LABELS[key] || key.replace(/_/g, ' ');
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}`}>
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 ${cls}`}>
       {(key === 'LIVE' || key === 'TRACKING') && (
-        <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
+        <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
       )}
       {text}
     </span>

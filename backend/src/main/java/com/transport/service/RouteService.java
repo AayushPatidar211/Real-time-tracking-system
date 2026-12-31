@@ -14,9 +14,12 @@ import com.transport.exception.ResourceNotFoundException;
 import com.transport.repository.*;
 import com.transport.util.GeometryUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -33,6 +36,9 @@ public class RouteService {
     private final TripRepository tripRepository;
     private final UserRepository userRepository;
     private final GeoapifyService geoapifyService;
+
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     public RoutePreviewResponse previewRoute(RoutePreviewRequest request) {
         if (request == null || request.getStart() == null) {
@@ -125,27 +131,30 @@ public class RouteService {
                 .build();
 
         route = routeRepository.save(route);
+        if (jdbcTemplate != null) {
+            routeRepository.flush();
+        }
         rebuildDerivedRouteData(route, request);
         return toRouteResponse(route);
     }
 
     @Transactional(readOnly = true)
     public List<RouteResponse> getMyRoutes(UUID driverId) {
-        return routeRepository.findByDriverIdOrderByCreatedAtDesc(driverId).stream()
+        return routeRepository.findByDriverIdAndDeletedFalseOrderByCreatedAtDesc(driverId).stream()
                 .map(this::toRouteResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public RouteResponse getRoute(UUID driverId, UUID routeId) {
-        Route route = routeRepository.findByIdAndDriverId(routeId, driverId)
+        Route route = routeRepository.findByIdAndDriverIdAndDeletedFalse(routeId, driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Route not found", "ROUTE_NOT_FOUND"));
         return toRouteResponse(route);
     }
 
     @Transactional
     public RouteResponse updateRoute(UUID driverId, UUID routeId, RouteSaveRequest request) {
-        Route route = routeRepository.findByIdAndDriverId(routeId, driverId)
+        Route route = routeRepository.findByIdAndDriverIdAndDeletedFalse(routeId, driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Route not found", "ROUTE_NOT_FOUND"));
 
         if (tripRepository.existsByRouteIdAndStatus(routeId, TripStatus.ACTIVE)) {
@@ -159,7 +168,7 @@ public class RouteService {
 
     @Transactional
     public RouteResponse confirmRoute(UUID driverId, UUID routeId) {
-        Route route = routeRepository.findByIdAndDriverId(routeId, driverId)
+        Route route = routeRepository.findByIdAndDriverIdAndDeletedFalse(routeId, driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Route not found", "ROUTE_NOT_FOUND"));
         route.setConfirmed(true);
         route = routeRepository.save(route);
@@ -168,17 +177,16 @@ public class RouteService {
 
     @Transactional
     public void deleteRoute(UUID driverId, UUID routeId) {
-        Route route = routeRepository.findByIdAndDriverId(routeId, driverId)
+        Route route = routeRepository.findByIdAndDriverIdAndDeletedFalse(routeId, driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Route not found", "ROUTE_NOT_FOUND"));
         if (tripRepository.existsByRouteIdAndStatus(routeId, TripStatus.ACTIVE)) {
-            throw new ConflictException("Cannot delete a route while a trip is active.", "ROUTE_IN_ACTIVE_TRIP");
-        }
-        if (tripRepository.existsByRouteId(routeId)) {
             throw new ConflictException(
-                    "Cannot delete this route because it is referenced by past trips.",
-                    "ROUTE_HAS_TRIP_HISTORY");
+                    "Cannot delete this route while an active trip is in progress. End the trip first.",
+                    "ROUTE_IN_ACTIVE_TRIP");
         }
-        routeRepository.delete(route);
+        route.setDeleted(true);
+        route.setDeletedAt(Instant.now());
+        routeRepository.save(route);
     }
 
     @Transactional
@@ -220,7 +228,7 @@ public class RouteService {
         List<List<List<Double>>> lines = GeometryUtils.deserializeLines(route.getRouteGeometry());
         List<RouteSegment> segments = buildRouteSegments(
                 route, lines, route.getDistanceMeters(), route.getEstimatedDurationSeconds());
-        routeSegmentRepository.saveAll(segments);
+        saveRouteSegmentsFast(route.getId(), segments);
 
         List<RouteStop> stops = new ArrayList<>();
         int cursor = 0;
@@ -419,6 +427,50 @@ public class RouteService {
             cumulative += segDist;
         }
         return segments;
+    }
+
+    private void saveRouteSegmentsFast(UUID routeId, List<RouteSegment> segments) {
+        if (segments == null || segments.isEmpty()) {
+            return;
+        }
+        if (jdbcTemplate == null) {
+            routeSegmentRepository.saveAll(segments);
+            return;
+        }
+        final int batchSize = 200;
+        String routeIdStr = routeId.toString();
+        for (int start = 0; start < segments.size(); start += batchSize) {
+            int end = Math.min(segments.size(), start + batchSize);
+            List<RouteSegment> chunk = segments.subList(start, end);
+            StringBuilder sql = new StringBuilder(
+                    "INSERT INTO route_segments "
+                            + "(id, route_id, segment_order, start_lat, start_lon, end_lat, end_lon, "
+                            + "distance_meters, cumulative_start_distance, cumulative_end_distance, estimated_duration_seconds) VALUES ");
+            Object[] params = new Object[chunk.size() * 11];
+            int idx = 0;
+            for (int i = 0; i < chunk.size(); i++) {
+                RouteSegment seg = chunk.get(i);
+                if (seg.getId() == null) {
+                    seg.setId(UUID.randomUUID());
+                }
+                if (i > 0) {
+                    sql.append(',');
+                }
+                sql.append("(?,?,?,?,?,?,?,?,?,?,?)");
+                params[idx++] = seg.getId().toString();
+                params[idx++] = routeIdStr;
+                params[idx++] = seg.getSegmentOrder();
+                params[idx++] = seg.getStartLat();
+                params[idx++] = seg.getStartLon();
+                params[idx++] = seg.getEndLat();
+                params[idx++] = seg.getEndLon();
+                params[idx++] = seg.getDistanceMeters();
+                params[idx++] = seg.getCumulativeStartDistance();
+                params[idx++] = seg.getCumulativeEndDistance();
+                params[idx++] = seg.getEstimatedDurationSeconds();
+            }
+            jdbcTemplate.update(sql.toString(), params);
+        }
     }
 
     public ProjectionResult projectSequentially(double lat, double lon, List<RouteSegment> segments, int startSegmentIndex) {

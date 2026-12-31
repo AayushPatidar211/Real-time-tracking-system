@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CheckCircle2, Map as MapIcon, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CheckCircle2, Loader2, Map as MapIcon, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
@@ -17,6 +17,14 @@ export function MyRoutes() {
   const [error, setError] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [confirmingId, setConfirmingId] = useState(null);
+  const [wakingServer, setWakingServer] = useState(false);
+
+  useEffect(() => {
+    if (!busy) return undefined;
+    const timer = setTimeout(() => setWakingServer(true), 5000);
+    return () => clearTimeout(timer);
+  }, [busy]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,7 +44,10 @@ export function MyRoutes() {
   }, [load]);
 
   const handleConfirm = async (routeId) => {
+    if (busy) return;
     setBusy(true);
+    setConfirmingId(routeId);
+    setError(null);
     try {
       await routeService.confirmRoute(routeId);
       await load();
@@ -44,14 +55,19 @@ export function MyRoutes() {
       setError(extractErrorMessage(err));
     } finally {
       setBusy(false);
+      setConfirmingId(null);
+      setWakingServer(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || busy) return;
+    const deletedId = deleteTarget.id;
     setBusy(true);
+    setError(null);
     try {
-      await routeService.deleteRoute(deleteTarget.id);
+      await routeService.deleteRoute(deletedId);
+      setRoutes((prev) => prev.filter((r) => r.id !== deletedId));
       setDeleteTarget(null);
       await load();
     } catch (err) {
@@ -59,6 +75,7 @@ export function MyRoutes() {
       setDeleteTarget(null);
     } finally {
       setBusy(false);
+      setWakingServer(false);
     }
   };
 
@@ -99,10 +116,10 @@ export function MyRoutes() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {routes.map((route) => (
             <div key={route.id} className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-semibold text-[#0F172A]">{route.routeName}</h3>
-                  <p className="text-xs text-[#64748B] mt-0.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-[#0F172A] break-words">{route.routeName}</h3>
+                  <p className="text-xs text-[#64748B] mt-0.5 break-words">
                     {route.startName} → {route.destinationName}
                   </p>
                 </div>
@@ -135,16 +152,25 @@ export function MyRoutes() {
                     type="button"
                     disabled={busy}
                     onClick={() => handleConfirm(route.id)}
-                    className="flex-1 h-10 rounded-lg bg-[#F5A623] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 h-10 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Confirm Route
+                    {confirmingId === route.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    )}
+                    {confirmingId === route.id
+                      ? wakingServer
+                        ? 'Waking up server...'
+                        : 'Confirming...'
+                      : 'Confirm Route'}
                   </button>
                 )}
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => setDeleteTarget(route)}
-                  className="px-4 h-10 rounded-lg border border-red-200 text-xs font-semibold text-[#DC2626] hover:bg-red-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="px-4 h-10 rounded-lg border border-red-200 text-xs font-semibold text-[#DC2626] hover:bg-red-50 inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Delete
@@ -158,7 +184,7 @@ export function MyRoutes() {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         title="Delete Route"
-        message={`Delete route "${deleteTarget?.routeName}"?`}
+        message={`Delete route "${deleteTarget?.routeName}"? Past trip history and passenger tracking records will remain preserved.`}
         confirmLabel="Delete Route"
         danger
         loading={busy}
@@ -184,7 +210,14 @@ export function CreateRoute() {
   const [pendingStop, setPendingStop] = useState(null);
   const [pendingApproved, setPendingApproved] = useState(null);
   const [previewing, setPreviewing] = useState(false);
+  const [wakingServer, setWakingServer] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!previewing) return undefined;
+    const timer = setTimeout(() => setWakingServer(true), 5000);
+    return () => clearTimeout(timer);
+  }, [previewing]);
 
   const handleAddStop = () => {
     if (!pendingStop) return;
@@ -279,6 +312,7 @@ export function CreateRoute() {
       setError(extractErrorMessage(err, 'Unable to calculate road route. Please check locations and retry.'));
     } finally {
       setPreviewing(false);
+      setWakingServer(false);
     }
   };
 
@@ -492,9 +526,14 @@ export function CreateRoute() {
           <button
             type="submit"
             disabled={previewing}
-            className="w-full h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+            className="w-full h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
           >
-            {previewing ? 'Calculating Road Route...' : 'Preview Route'}
+            {previewing && <Loader2 className="w-4 h-4 animate-spin" />}
+            {previewing
+              ? wakingServer
+                ? 'Waking up server, please wait...'
+                : 'Calculating Road Route...'
+              : 'Preview Route'}
           </button>
         </form>
 

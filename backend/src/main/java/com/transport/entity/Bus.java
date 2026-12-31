@@ -30,13 +30,20 @@ public class Bus {
     @Column(name = "bus_name", nullable = false, length = 120)
     private String busName;
 
-    @Column(name = "registration_number", nullable = false, unique = true, length = 30)
+    @Column(name = "registration_number", nullable = false, length = 30)
     private String registrationNumber;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "ownership_verification_status", nullable = false, length = 40)
     @Builder.Default
     private VerificationStatus ownershipVerificationStatus = VerificationStatus.UNVERIFIED;
+
+    @Column(name = "deleted", nullable = false)
+    @Builder.Default
+    private boolean deleted = false;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

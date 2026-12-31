@@ -67,14 +67,14 @@ public class TripService {
                     "ACTIVE_TRIP_DRIVER_EXISTS");
         }
 
-        Bus bus = busRepository.findByIdAndDriverId(request.getBusId(), driverId)
+        Bus bus = busRepository.findByIdAndDriverIdAndDeletedFalse(request.getBusId(), driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bus not found or does not belong to you", "BUS_NOT_FOUND"));
 
         if (tripRepository.existsByBusIdAndStatus(bus.getId(), TripStatus.ACTIVE)) {
             throw new ConflictException("This bus is already assigned to an active trip.", "ACTIVE_TRIP_BUS_EXISTS");
         }
 
-        Route route = routeRepository.findByIdAndDriverId(request.getRouteId(), driverId)
+        Route route = routeRepository.findByIdAndDriverIdAndDeletedFalse(request.getRouteId(), driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Route not found or does not belong to you", "ROUTE_NOT_FOUND"));
 
         if (!route.isConfirmed()) {

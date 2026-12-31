@@ -1,31 +1,62 @@
 import L from 'leaflet';
 import { LocateFixed } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
-import { getTileUrlTemplate } from '../../utils/geoUtils';
+import { getTileUrlTemplate, isValidLatLon } from '../../utils/geoUtils';
 
 const DEFAULT_CENTER = [22.7196, 75.8577]; // Central India default view when no bounds supplied
 
-function MapBehaviorController({ boundsPoints, recenterSignal }) {
+function MapBoundsFitter({ boundsPoints, recenterSignal }) {
   const map = useMap();
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      map.invalidateSize();
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [map]);
+  const validPoints = useMemo(
+    () =>
+      (boundsPoints || []).filter(
+        (pt) => Array.isArray(pt) && pt.length >= 2 && isValidLatLon(pt[0], pt[1])
+      ),
+    [boundsPoints]
+  );
+
+  const boundsKey = useMemo(
+    () => validPoints.map(([lat, lon]) => `${Number(lat).toFixed(6)},${Number(lon).toFixed(6)}`).join('|'),
+    [validPoints]
+  );
+
+  const fitBoundsToPoints = useCallback(() => {
+    map.invalidateSize({ animate: false });
+    if (validPoints.length >= 2) {
+      const bounds = L.latLngBounds(validPoints);
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15, animate: false });
+      }
+    } else if (validPoints.length === 1) {
+      map.setView(validPoints[0], 14, { animate: false });
+    }
+  }, [map, validPoints]);
 
   useEffect(() => {
-    if (boundsPoints && boundsPoints.length >= 2) {
-      const bounds = L.latLngBounds(boundsPoints);
-      if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
-      }
-    } else if (boundsPoints && boundsPoints.length === 1) {
-      map.setView(boundsPoints[0], 14);
+    const container = map.getContainer();
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      observer = new ResizeObserver(() => {
+        fitBoundsToPoints();
+      });
+      observer.observe(container);
     }
-  }, [map, JSON.stringify(boundsPoints), recenterSignal]);
+
+    const timer = setTimeout(() => {
+      fitBoundsToPoints();
+    }, 150);
+
+    return () => {
+      clearTimeout(timer);
+      if (observer) observer.disconnect();
+    };
+  }, [map, fitBoundsToPoints, boundsKey, recenterSignal]);
+
+  useEffect(() => {
+    fitBoundsToPoints();
+  }, [fitBoundsToPoints, boundsKey, recenterSignal]);
 
   return null;
 }
@@ -53,7 +84,7 @@ export function LeafletMap({
             load: () => setTileError(false),
           }}
         />
-        <MapBehaviorController boundsPoints={boundsPoints} recenterSignal={recenterSignal} />
+        <MapBoundsFitter boundsPoints={boundsPoints} recenterSignal={recenterSignal} />
         {children}
       </MapContainer>
 

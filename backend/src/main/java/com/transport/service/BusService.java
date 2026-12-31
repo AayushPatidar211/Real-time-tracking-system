@@ -9,7 +9,6 @@ import com.transport.enums.VerificationStatus;
 import com.transport.exception.ConflictException;
 import com.transport.exception.ResourceNotFoundException;
 import com.transport.repository.BusRepository;
-import com.transport.repository.TrackingHistoryRepository;
 import com.transport.repository.TripRepository;
 import com.transport.repository.UserRepository;
 import com.transport.validation.IndianRegistrationValidator;
@@ -17,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,14 +27,13 @@ public class BusService {
     private final BusRepository busRepository;
     private final UserRepository userRepository;
     private final TripRepository tripRepository;
-    private final TrackingHistoryRepository trackingHistoryRepository;
 
     @Transactional
     public BusResponse createBus(UUID driverId, BusRequest request) {
         User driver = userRepository.findById(driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Driver account not found", "USER_NOT_FOUND"));
         String normalizedReg = IndianRegistrationValidator.normalizeAndValidate(request.getRegistrationNumber());
-        if (busRepository.existsByRegistrationNumber(normalizedReg)) {
+        if (busRepository.existsByRegistrationNumberAndDeletedFalse(normalizedReg)) {
             throw new ConflictException(
                     "A bus with registration number " + normalizedReg + " is already registered.",
                     "DUPLICATE_BUS_REGISTRATION");
@@ -54,7 +53,7 @@ public class BusService {
     public List<BusResponse> getMyBuses(UUID driverId) {
         User driver = userRepository.findById(driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Driver not found"));
-        return busRepository.findByDriverIdOrderByCreatedAtDesc(driverId).stream()
+        return busRepository.findByDriverIdAndDeletedFalseOrderByCreatedAtDesc(driverId).stream()
                 .map(bus -> toResponse(bus, driver.getFullName(),
                         tripRepository.existsByBusIdAndStatus(bus.getId(), TripStatus.ACTIVE)))
                 .toList();
@@ -62,7 +61,7 @@ public class BusService {
 
     @Transactional(readOnly = true)
     public BusResponse getBus(UUID driverId, UUID busId) {
-        Bus bus = busRepository.findByIdAndDriverId(busId, driverId)
+        Bus bus = busRepository.findByIdAndDriverIdAndDeletedFalse(busId, driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bus not found", "BUS_NOT_FOUND"));
         boolean active = tripRepository.existsByBusIdAndStatus(bus.getId(), TripStatus.ACTIVE);
         return toResponse(bus, bus.getDriver().getFullName(), active);
@@ -70,7 +69,7 @@ public class BusService {
 
     @Transactional
     public BusResponse updateBus(UUID driverId, UUID busId, BusRequest request) {
-        Bus bus = busRepository.findByIdAndDriverId(busId, driverId)
+        Bus bus = busRepository.findByIdAndDriverIdAndDeletedFalse(busId, driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bus not found", "BUS_NOT_FOUND"));
         if (tripRepository.existsByBusIdAndStatus(busId, TripStatus.ACTIVE)) {
             throw new ConflictException(
@@ -80,7 +79,7 @@ public class BusService {
 
         String normalizedReg = IndianRegistrationValidator.normalizeAndValidate(request.getRegistrationNumber());
         if (!normalizedReg.equals(bus.getRegistrationNumber())
-                && busRepository.existsByRegistrationNumber(normalizedReg)) {
+                && busRepository.existsByRegistrationNumberAndDeletedFalse(normalizedReg)) {
             throw new ConflictException(
                     "A bus with registration number " + normalizedReg + " is already registered.",
                     "DUPLICATE_BUS_REGISTRATION");
@@ -94,19 +93,16 @@ public class BusService {
 
     @Transactional
     public void deleteBus(UUID driverId, UUID busId) {
-        Bus bus = busRepository.findByIdAndDriverId(busId, driverId)
+        Bus bus = busRepository.findByIdAndDriverIdAndDeletedFalse(busId, driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bus not found", "BUS_NOT_FOUND"));
         if (tripRepository.existsByBusIdAndStatus(busId, TripStatus.ACTIVE)) {
             throw new ConflictException(
-                    "Cannot delete a bus while it is assigned to an active trip.",
+                    "Cannot delete this bus while an active trip is in progress. End the trip first.",
                     "BUS_IN_ACTIVE_TRIP");
         }
-        if (tripRepository.existsByBusId(busId) || trackingHistoryRepository.existsByBusId(busId)) {
-            throw new ConflictException(
-                    "Cannot delete this bus because it has past trip history.",
-                    "BUS_HAS_TRIP_HISTORY");
-        }
-        busRepository.delete(bus);
+        bus.setDeleted(true);
+        bus.setDeletedAt(Instant.now());
+        busRepository.save(bus);
     }
 
     public static BusResponse toResponse(Bus bus, String driverName, boolean inActiveTrip) {

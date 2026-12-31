@@ -1,5 +1,5 @@
-import { CheckCircle2, Edit3 } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, Edit3, Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { RouteMap } from '../../components/maps/RouteMap';
 import { extractErrorMessage } from '../../services/api';
@@ -14,7 +14,14 @@ export function RoutePreview() {
 
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [wakingServer, setWakingServer] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!saving) return undefined;
+    const timer = setTimeout(() => setWakingServer(true), 5000);
+    return () => clearTimeout(timer);
+  }, [saving]);
 
   if (!draft || !preview || !preview.routeOptions?.length) {
     return <Navigate to="/driver/routes/new" replace />;
@@ -24,6 +31,7 @@ export function RoutePreview() {
   const selectedOption = options[selectedIdx] || options[0];
 
   const handleConfirmAndSave = async () => {
+    if (saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -40,6 +48,7 @@ export function RoutePreview() {
       setError(extractErrorMessage(err));
     } finally {
       setSaving(false);
+      setWakingServer(false);
     }
   };
 
@@ -64,7 +73,7 @@ export function RoutePreview() {
             destination={draft.destination}
             stops={preview.previewStops || draft.stops}
             approvedPickupPoints={draft.approvedPickupPoints}
-            className="h-[460px] w-full"
+            className="h-[320px] sm:h-[460px] w-full"
           />
         </div>
 
@@ -139,13 +148,14 @@ export function RoutePreview() {
               onClick={handleConfirmAndSave}
               className="w-full h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
-              {saving ? 'Confirming Route...' : 'Confirm Route'}
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+              {saving ? (wakingServer ? 'Waking up server, please wait...' : 'Confirming Route...') : 'Confirm Route'}
             </button>
             <button
               type="button"
+              disabled={saving}
               onClick={() => navigate('/driver/routes/new', { state: { draft } })}
-              className="w-full h-11 rounded-lg border border-[#CBD5E1] text-sm font-semibold text-[#0F172A] hover:bg-slate-50 inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full h-11 rounded-lg border border-[#CBD5E1] text-sm font-semibold text-[#0F172A] hover:bg-slate-50 inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               <Edit3 className="w-4 h-4" />
               Edit Route

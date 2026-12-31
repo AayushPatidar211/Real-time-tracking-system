@@ -2,19 +2,61 @@
  * Converts GeoJSON coordinates ([lon, lat] arrays inside LineString/MultiLineString parts)
  * to Leaflet LatLng arrays ([lat, lon]).
  */
+function toFiniteNumber(val) {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+  if (typeof val === 'string' && val.trim() !== '') {
+    const parsed = Number(val);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+export function isValidLatLon(lat, lon) {
+  return (
+    typeof lat === 'number' &&
+    typeof lon === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lon >= -180 &&
+    lon <= 180
+  );
+}
+
+export function toLeafletLatLng(lat, lon) {
+  const nLat = toFiniteNumber(lat);
+  const nLon = toFiniteNumber(lon);
+  if (nLat === null || nLon === null || !isValidLatLon(nLat, nLon)) {
+    return null;
+  }
+  return [nLat, nLon];
+}
+
 export function geoJsonLinesToLeaflet(lines) {
   if (!Array.isArray(lines)) return [];
   return lines
     .filter((line) => Array.isArray(line) && line.length >= 2)
-    .map((line) => line.map(([lon, lat]) => [lat, lon]));
+    .map((line) =>
+      line
+        .map((pair) => {
+          if (!Array.isArray(pair) || pair.length < 2) return null;
+          return toLeafletLatLng(pair[1], pair[0]);
+        })
+        .filter(Boolean)
+    )
+    .filter((line) => line.length >= 2);
 }
 
 export function flattenLeafletPoints(leafletLines) {
   if (!Array.isArray(leafletLines)) return [];
   const points = [];
   for (const line of leafletLines) {
+    if (!Array.isArray(line)) continue;
     for (const pt of line) {
-      points.push(pt);
+      if (Array.isArray(pt) && pt.length >= 2 && isValidLatLon(pt[0], pt[1])) {
+        points.push([pt[0], pt[1]]);
+      }
     }
   }
   return points;

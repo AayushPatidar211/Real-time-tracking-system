@@ -27,6 +27,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -67,7 +68,7 @@ class PickupAndTrackingUnitTest {
         pickupService = new PickupService(
                 pickupRequestRepository, tripRepository, userRepository,
                 routeSegmentRepository, routeMatchingService, appProperties, eventPublisher);
-        busService = new BusService(busRepository, userRepository, tripRepository, trackingHistoryRepository);
+        busService = new BusService(busRepository, userRepository, tripRepository);
         routeService = new RouteService(
                 routeRepository, routeStopRepository, routeSegmentRepository,
                 approvedPickupPointRepository, approvedPickupZoneRepository,
@@ -166,30 +167,50 @@ class PickupAndTrackingUnitTest {
     }
 
     @Test
-    void busAndRouteDeletionRejectWhenPastTripsExist() {
+    void busAndRouteDeletionRejectOnlyWhenActiveTripExistsAndSoftDeleteWhenCompletedTripsExist() {
         UUID driverId = UUID.randomUUID();
         UUID busId = UUID.randomUUID();
         UUID routeId = UUID.randomUUID();
 
-        when(busRepository.findByIdAndDriverId(busId, driverId))
-                .thenReturn(Optional.of(Bus.builder().id(busId).build()));
-        when(tripRepository.existsByBusIdAndStatus(busId, TripStatus.ACTIVE)).thenReturn(false);
-        when(tripRepository.existsByBusId(busId)).thenReturn(true);
+        Bus bus = Bus.builder()
+                .id(busId)
+                .busName("City Shuttle")
+                .registrationNumber("MP13AB1234")
+                .deleted(false)
+                .build();
+        Route route = Route.builder()
+                .id(routeId)
+                .routeName("Ujjain -> Indore")
+                .deleted(false)
+                .build();
 
+        // Active trip blocks deletion
+        when(busRepository.findByIdAndDriverIdAndDeletedFalse(busId, driverId)).thenReturn(Optional.of(bus));
+        when(tripRepository.existsByBusIdAndStatus(busId, TripStatus.ACTIVE)).thenReturn(true);
         assertThatThrownBy(() -> busService.deleteBus(driverId, busId))
                 .isInstanceOf(ConflictException.class)
                 .extracting("code")
-                .isEqualTo("BUS_HAS_TRIP_HISTORY");
+                .isEqualTo("BUS_IN_ACTIVE_TRIP");
 
-        when(routeRepository.findByIdAndDriverId(routeId, driverId))
-                .thenReturn(Optional.of(Route.builder().id(routeId).build()));
-        when(tripRepository.existsByRouteIdAndStatus(routeId, TripStatus.ACTIVE)).thenReturn(false);
-        when(tripRepository.existsByRouteId(routeId)).thenReturn(true);
-
+        when(routeRepository.findByIdAndDriverIdAndDeletedFalse(routeId, driverId)).thenReturn(Optional.of(route));
+        when(tripRepository.existsByRouteIdAndStatus(routeId, TripStatus.ACTIVE)).thenReturn(true);
         assertThatThrownBy(() -> routeService.deleteRoute(driverId, routeId))
                 .isInstanceOf(ConflictException.class)
                 .extracting("code")
-                .isEqualTo("ROUTE_HAS_TRIP_HISTORY");
+                .isEqualTo("ROUTE_IN_ACTIVE_TRIP");
+
+        // Ended/past trips allow soft deletion while preserving history
+        when(tripRepository.existsByBusIdAndStatus(busId, TripStatus.ACTIVE)).thenReturn(false);
+        busService.deleteBus(driverId, busId);
+        assertThat(bus.isDeleted()).isTrue();
+        assertThat(bus.getDeletedAt()).isNotNull();
+        verify(busRepository).save(bus);
+
+        when(tripRepository.existsByRouteIdAndStatus(routeId, TripStatus.ACTIVE)).thenReturn(false);
+        routeService.deleteRoute(driverId, routeId);
+        assertThat(route.isDeleted()).isTrue();
+        assertThat(route.getDeletedAt()).isNotNull();
+        verify(routeRepository).save(route);
     }
 
     private RouteSegment seg(Route r, int order, double lat1, double lon1, double lat2, double lon2, double startM, double endM) {

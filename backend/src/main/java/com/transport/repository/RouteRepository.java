@@ -11,9 +11,9 @@ import java.util.UUID;
 
 public interface RouteRepository extends JpaRepository<Route, UUID> {
 
-    List<Route> findByDriverIdOrderByCreatedAtDesc(UUID driverId);
+    List<Route> findByDriverIdAndDeletedFalseOrderByCreatedAtDesc(UUID driverId);
 
-    Optional<Route> findByIdAndDriverId(UUID id, UUID driverId);
+    Optional<Route> findByIdAndDriverIdAndDeletedFalse(UUID id, UUID driverId);
 
     @Query("SELECT DISTINCT r FROM Route r LEFT JOIN FETCH r.stops WHERE r.id = :id")
     Optional<Route> findByIdWithStops(@Param("id") UUID id);

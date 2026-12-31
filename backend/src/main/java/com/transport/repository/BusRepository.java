@@ -9,9 +9,9 @@ import java.util.UUID;
 
 public interface BusRepository extends JpaRepository<Bus, UUID> {
 
-    List<Bus> findByDriverIdOrderByCreatedAtDesc(UUID driverId);
+    List<Bus> findByDriverIdAndDeletedFalseOrderByCreatedAtDesc(UUID driverId);
 
-    Optional<Bus> findByIdAndDriverId(UUID id, UUID driverId);
+    Optional<Bus> findByIdAndDriverIdAndDeletedFalse(UUID id, UUID driverId);
 
-    boolean existsByRegistrationNumber(String registrationNumber);
+    boolean existsByRegistrationNumberAndDeletedFalse(String registrationNumber);
 }

@@ -39,7 +39,7 @@ export const tokenStorage = {
 const api = axios.create({
   baseURL: getApiBaseUrl(),
   withCredentials: true,
-  timeout: 15000,
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
   },
