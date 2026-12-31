@@ -69,10 +69,10 @@ export function MyBuses() {
   const hasActiveBus = buses.length >= 1;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-[#0F172A]">My Buses</h1>
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold text-[#0F172A]">My Buses</h1>
           <p className="text-sm text-[#64748B]">
             Register and manage your bus (1 active bus per driver). Vehicles in an active trip are locked from editing.
           </p>
@@ -82,7 +82,7 @@ export function MyBuses() {
             type="button"
             disabled
             title="Only 1 bus allowed at a time. Delete your current bus to add a new one."
-            className="inline-flex items-center gap-2 px-4 h-11 rounded-lg bg-[#F5A623] text-white text-sm font-semibold opacity-50 cursor-not-allowed"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-lg bg-[#F5A623] text-white text-sm font-semibold opacity-50 cursor-not-allowed shrink-0"
           >
             <Plus className="w-4 h-4" />
             Add Bus
@@ -90,7 +90,7 @@ export function MyBuses() {
         ) : (
           <Link
             to="/driver/buses/new"
-            className="inline-flex items-center gap-2 px-4 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold shrink-0"
           >
             <Plus className="w-4 h-4" />
             Add Bus
@@ -112,7 +112,7 @@ export function MyBuses() {
       )}
 
       {editingBus && (
-        <form onSubmit={handleSaveEdit} className="bg-white border border-[#F5A623] rounded-xl p-5 space-y-4">
+        <form onSubmit={handleSaveEdit} className="bg-white border border-[#F5A623] rounded-2xl p-4 sm:p-6 space-y-4">
           <h2 className="text-base font-semibold text-[#0F172A]">Edit Bus: {editingBus.registrationNumber}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -136,18 +136,18 @@ export function MyBuses() {
               />
             </div>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
             <button
               type="submit"
               disabled={actionBusy}
-              className="px-4 h-10 rounded-lg bg-[#F5A623] text-white text-sm font-semibold cursor-pointer"
+              className="w-full sm:w-auto px-5 min-h-[44px] rounded-lg bg-[#F5A623] text-white text-sm font-semibold cursor-pointer"
             >
               {actionBusy ? 'Saving...' : 'Save Changes'}
             </button>
             <button
               type="button"
               onClick={() => setEditingBus(null)}
-              className="px-4 h-10 rounded-lg border border-[#CBD5E1] text-sm font-semibold cursor-pointer"
+              className="w-full sm:w-auto px-5 min-h-[44px] rounded-lg border border-[#CBD5E1] text-sm font-semibold cursor-pointer"
             >
               Cancel
             </button>
@@ -161,13 +161,13 @@ export function MyBuses() {
           <SkeletonCard />
         </div>
       ) : buses.length === 0 ? (
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-10 text-center space-y-3">
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-10 text-center space-y-3">
           <Bus className="w-10 h-10 text-[#94A3B8] mx-auto" />
           <h2 className="text-lg font-semibold text-[#0F172A]">No Buses Registered</h2>
           <p className="text-sm text-[#64748B]">Add your first bus using its Indian vehicle registration number.</p>
           <Link
             to="/driver/buses/new"
-            className="inline-flex items-center gap-2 px-5 h-11 rounded-lg bg-[#F5A623] text-white text-sm font-semibold"
+            className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-5 min-h-[44px] rounded-lg bg-[#F5A623] text-white text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
             Register Bus
@@ -176,7 +176,7 @@ export function MyBuses() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {buses.map((bus) => (
-            <div key={bus.id} className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
+            <div key={bus.id} className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-base font-semibold text-[#0F172A] break-words">{bus.busName}</h3>
@@ -190,11 +190,11 @@ export function MyBuses() {
               </div>
 
               <div className="text-xs text-[#64748B] space-y-1">
-                <p>Driver: {bus.driverName}</p>
+                <p className="break-words">Driver: {bus.driverName}</p>
                 <p>Format validated only; ownership verification requires external registry integration.</p>
               </div>
 
-              <div className="flex items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+              <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#F1F5F9]">
                 <button
                   type="button"
                   disabled={bus.inActiveTrip}
@@ -202,7 +202,7 @@ export function MyBuses() {
                     setEditingBus(bus);
                     setEditForm({ busName: bus.busName, registrationNumber: bus.registrationNumber });
                   }}
-                  className="flex-1 h-10 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] hover:bg-slate-50 inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  className="min-h-[44px] rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] hover:bg-slate-50 inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                   Edit
@@ -211,7 +211,7 @@ export function MyBuses() {
                   type="button"
                   disabled={bus.inActiveTrip}
                   onClick={() => setDeleteTarget(bus)}
-                  className="flex-1 h-10 rounded-lg border border-red-200 text-xs font-semibold text-[#DC2626] hover:bg-red-50 inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  className="min-h-[44px] rounded-lg border border-red-200 text-xs font-semibold text-[#DC2626] hover:bg-red-50 inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Delete

@@ -26,7 +26,7 @@ function ClickHandler({ onPick }) {
   return null;
 }
 
-export function LocationPicker({ selected, onPick, className = 'h-[260px] w-full' }) {
+export function LocationPicker({ selected, onPick, className = 'h-[50vh] min-h-[280px] sm:h-[340px] w-full' }) {
   const center = selected ? [selected.lat, selected.lon] : [22.7196, 75.8577];
   const boundsPoints = selected ? [[selected.lat, selected.lon]] : undefined;
 

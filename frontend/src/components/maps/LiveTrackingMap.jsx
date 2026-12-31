@@ -75,7 +75,7 @@ function LiveTrackingMapInner({
   destination,
   stops = [],
   approvedPickupPoints = [],
-  className = 'h-[50dvh] lg:h-[680px] w-full',
+  className = 'h-[50vh] min-h-[280px] sm:h-[420px] lg:h-[560px] w-full',
 }) {
   const [boundsPoints, setBoundsPoints] = useState(() =>
     buildBoundsPoints(routeLines, busLocation, pickup, destination)

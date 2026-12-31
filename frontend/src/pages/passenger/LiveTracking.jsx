@@ -350,26 +350,26 @@ export function LiveTracking() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-[#0F172A]">
-              {tracking.busName} ({tracking.registrationNumber})
-            </h1>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold text-[#0F172A] break-words">
+            {tracking.busName} ({tracking.registrationNumber})
+          </h1>
+          <div className="flex flex-wrap items-center gap-1.5 mt-2">
             <StatusBadge status={tracking.gpsTrackingStatus} />
             <StatusBadge status={tracking.tripStatus} />
             {tracking.routeDeviationStatus && <StatusBadge status={tracking.routeDeviationStatus} />}
           </div>
-          <p className="text-sm text-[#64748B] mt-1">
+          <p className="text-sm text-[#64748B] mt-2 break-words">
             {tracking.startName} → {tracking.destinationName}
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 shrink-0">
           <Link
             to={`/passenger/trip-progress${tracking.trackingId ? `?trackingId=${tracking.trackingId}` : `?tripId=${tracking.tripId}`}`}
             state={{ tracking }}
-            className="px-4 h-11 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] inline-flex items-center gap-2"
+            className="w-full sm:w-auto px-4 min-h-[44px] rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] inline-flex items-center justify-center gap-2"
           >
             <ListChecks className="w-4 h-4 text-[#D97706]" />
             Route Progress
@@ -378,7 +378,7 @@ export function LiveTracking() {
             <button
               type="button"
               onClick={() => setStopConfirmOpen(true)}
-              className="px-4 h-11 rounded-lg border border-red-200 text-[#DC2626] hover:bg-red-50 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="w-full sm:w-auto px-4 min-h-[44px] rounded-lg border border-red-200 text-[#DC2626] hover:bg-red-50 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <StopCircle className="w-4 h-4" />
               Stop Tracking
@@ -444,8 +444,8 @@ export function LiveTracking() {
       )}
 
       {/* 70% Map / 30% Info Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+        <div className="lg:col-span-8 min-w-0">
           <LiveTrackingMap
             tripKey={tracking.tripId}
             routeCoordinates={tracking.routeCoordinates}
@@ -467,12 +467,12 @@ export function LiveTracking() {
             }}
             stops={tracking.stops}
             approvedPickupPoints={tracking.approvedPickupPoints}
-            className="h-[50dvh] lg:h-[620px] w-full"
+            className="h-[50vh] min-h-[280px] sm:h-[420px] lg:h-[580px] w-full"
           />
         </div>
 
-        <div className="lg:col-span-4 space-y-4">
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
+        <div className="lg:col-span-4 space-y-4 min-w-0">
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-4">
             <div>
               <p className="text-xs text-[#64748B] flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" /> Approximate ETA to Pickup
@@ -483,37 +483,37 @@ export function LiveTracking() {
               {tracking.eta?.reason && <p className="text-xs text-amber-700 mt-1">{tracking.eta.reason}</p>}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs bg-[#F8F9FB] rounded-lg p-3.5">
-              <div>
+            <div className="grid grid-cols-2 gap-3 text-xs bg-[#F8F9FB] rounded-xl p-3.5">
+              <div className="min-w-0">
                 <p className="text-[#64748B]">Remaining Distance</p>
                 <p className="font-semibold text-[#0F172A] mt-0.5">
                   {formatDistance(tracking.eta?.remainingRoadDistanceMeters)}
                 </p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[#64748B]">Bus Speed</p>
                 <p className="font-semibold text-[#0F172A] mt-0.5">{formatSpeed(tracking.busSpeed)}</p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[#64748B]">To Destination</p>
                 <p className="font-semibold text-[#0F172A] mt-0.5">
                   {formatDistance(tracking.eta?.remainingToDestinationMeters)}
                 </p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[#64748B]">Last Update</p>
                 <p className="font-semibold text-[#0F172A] mt-0.5">{formatRelativeTime(tracking.lastUpdatedAt)}</p>
               </div>
             </div>
 
-            <div className="text-xs space-y-1.5 pt-2 border-t border-[#F1F5F9]">
-              <p className="text-[#0F172A]">
+            <div className="text-xs space-y-1.5 pt-2 border-t border-[#F1F5F9] min-w-0">
+              <p className="text-[#0F172A] break-words">
                 <strong>Your Pickup:</strong> {tracking.pickupName}
               </p>
-              <p className="text-[#0F172A]">
+              <p className="text-[#0F172A] break-words">
                 <strong>Destination:</strong> {tracking.passengerDestinationName}
               </p>
-              {tracking.pickupGuidance && <p className="text-[#64748B]">{tracking.pickupGuidance}</p>}
+              {tracking.pickupGuidance && <p className="text-[#64748B] break-words">{tracking.pickupGuidance}</p>}
             </div>
 
             {!tripEnded && (
@@ -581,10 +581,10 @@ export function LiveTracking() {
       />
 
       {pickupModalOpen && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/50 p-3 sm:p-4">
           <form
             onSubmit={handleSendPickupRequest}
-            className="bg-white rounded-xl border border-[#E2E8F0] shadow-xl max-w-md w-full p-6 space-y-4"
+            className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-[calc(100%-1.5rem)] max-w-lg max-h-[90dvh] overflow-y-auto p-4 sm:p-6 space-y-4"
           >
             <h3 className="text-lg font-semibold text-[#0F172A]">Send Pickup Request</h3>
             <p className="text-xs text-[#64748B]">
@@ -605,18 +605,18 @@ export function LiveTracking() {
                 className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
               />
             </div>
-            <div className="flex justify-end gap-3">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setPickupModalOpen(false)}
-                className="px-4 h-10 rounded-lg border border-[#CBD5E1] text-sm font-semibold cursor-pointer"
+                className="w-full sm:w-auto px-4 min-h-[44px] rounded-lg border border-[#CBD5E1] text-sm font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="px-5 h-10 rounded-lg bg-[#F5A623] text-white text-sm font-semibold cursor-pointer"
+                className="w-full sm:w-auto px-5 min-h-[44px] rounded-lg bg-[#F5A623] text-white text-sm font-semibold cursor-pointer"
               >
                 {busy ? 'Sending...' : 'Send Request'}
               </button>

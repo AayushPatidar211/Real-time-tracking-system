@@ -106,36 +106,36 @@ export function DriverDashboard() {
   const hasActiveBus = buses.length >= 1;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Welcome Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-[#0F172A]">Welcome, {user?.fullName}</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold text-[#0F172A] break-words">Welcome, {user?.fullName}</h1>
           <p className="text-sm text-[#64748B]">Manage your registered bus, confirmed routes, and live GPS trips.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
           {hasActiveBus ? (
             <Link
               to="/driver/buses"
-              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A]"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] sm:min-h-0 sm:h-10 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] whitespace-nowrap"
             >
-              <Bus className="w-4 h-4" />
+              <Bus className="w-4 h-4 shrink-0" />
               Manage Bus
             </Link>
           ) : (
             <Link
               to="/driver/buses/new"
-              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A]"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] sm:min-h-0 sm:h-10 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 shrink-0" />
               Add Bus
             </Link>
           )}
           <Link
             to="/driver/routes/new"
-            className="inline-flex items-center gap-1.5 px-4 h-10 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] sm:min-h-0 sm:h-10 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold whitespace-nowrap"
           >
-            <RouteIcon className="w-4 h-4" />
+            <RouteIcon className="w-4 h-4 shrink-0" />
             Create Route
           </Link>
         </div>
@@ -145,11 +145,11 @@ export function DriverDashboard() {
       <LocationPermissionCard requireForDriver />
 
       {/* Registered Fleet Summary */}
-      <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-center gap-3.5">
-        <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#D97706] flex items-center justify-center">
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 flex items-center gap-3.5">
+        <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#D97706] flex items-center justify-center shrink-0">
           <Bus className="w-5 h-5" />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs text-[#64748B]">Registered Fleet</p>
           <p className="text-sm font-semibold text-[#0F172A]">
             {buses.length} Bus{buses.length === 1 ? '' : 'es'} • {routes.length} Confirmed Route{routes.length === 1 ? '' : 's'}
@@ -161,31 +161,31 @@ export function DriverDashboard() {
       {tripLoading || loadingData ? (
         <SkeletonCard lines={4} />
       ) : activeTrip ? (
-        <div className="bg-white border-2 border-[#F5A623] rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
+        <div className="bg-white border-2 border-[#F5A623] rounded-2xl p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
               <StatusBadge status={activeTrip.status} />
               <StatusBadge status={activeTrip.trackingStatus} />
               <StatusBadge status={activeTrip.routeDeviationStatus} />
             </div>
-            <h2 className="text-lg font-semibold text-[#0F172A]">
+            <h2 className="text-lg font-semibold text-[#0F172A] break-words">
               {activeTrip.busName} ({activeTrip.registrationNumber})
             </h2>
-            <p className="text-sm text-[#64748B]">
+            <p className="text-sm text-[#64748B] break-words">
               {activeTrip.startName} → {activeTrip.destinationName}
             </p>
             <p className="text-xs text-[#64748B]">Started {formatTimestamp(activeTrip.startedAt)}</p>
           </div>
           <Link
             to="/driver/active-trip"
-            className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold shrink-0"
+            className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-5 min-h-[44px] rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold shrink-0"
           >
             <Navigation className="w-4 h-4" />
             Resume Active Trip
           </Link>
         </div>
       ) : (
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4">
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-4">
           <div className="flex items-center gap-2.5">
             <Activity className="w-5 h-5 text-[#D97706]" />
             <h2 className="text-lg font-semibold text-[#0F172A]">Start a New Trip</h2>
@@ -267,10 +267,10 @@ export function DriverDashboard() {
       )}
 
       {/* Recent Trip History */}
-      <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-[#0F172A]">Recent Trips</h2>
-          <Link to="/driver/history" className="text-sm font-semibold text-[#D97706] hover:underline">
+          <Link to="/driver/history" className="text-sm font-semibold text-[#D97706] hover:underline shrink-0">
             View All
           </Link>
         </div>
@@ -280,16 +280,18 @@ export function DriverDashboard() {
         ) : (
           <div className="divide-y divide-[#E2E8F0]">
             {recentTrips.map((t) => (
-              <div key={t.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-[#0F172A]">
+              <div key={t.id} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#0F172A] break-words">
                     {t.busName} ({t.registrationNumber})
                   </p>
-                  <p className="text-xs text-[#64748B]">
+                  <p className="text-xs text-[#64748B] break-words">
                     {t.startName} → {t.destinationName} • {formatTimestamp(t.startedAt)}
                   </p>
                 </div>
-                <StatusBadge status={t.status} />
+                <div className="self-start sm:self-center shrink-0">
+                  <StatusBadge status={t.status} />
+                </div>
               </div>
             ))}
           </div>

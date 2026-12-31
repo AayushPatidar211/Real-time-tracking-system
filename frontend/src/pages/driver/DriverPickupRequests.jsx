@@ -88,26 +88,29 @@ export function DriverPickupRequests() {
       ) : (
         <div className="space-y-3">
           {requests.map((req) => (
-            <div key={req.id} className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-[#0F172A]">{req.passengerName}</span>
+            <div
+              key={req.id}
+              className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5"
+            >
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="flex items-start justify-between sm:justify-start gap-2">
+                  <span className="text-sm font-semibold text-[#0F172A] break-words min-w-0">{req.passengerName}</span>
                   <StatusBadge status={req.status} />
                 </div>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#64748B] break-words">
                   Bus: {req.busName} ({req.registrationNumber}) • Pickup: <strong>{req.pickupName}</strong>
                 </p>
-                {req.note && <p className="text-xs text-[#0F172A]">Note: {req.note}</p>}
+                {req.note && <p className="text-xs text-[#0F172A] break-words">Note: {req.note}</p>}
                 <p className="text-xs text-[#94A3B8]">Requested {formatTimestamp(req.requestedAt)}</p>
               </div>
 
               {req.status === 'PENDING' && (
-                <div className="flex items-center gap-2">
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
                   <button
                     type="button"
                     disabled={busyId === req.id}
                     onClick={() => handleRespond(req.id, 'ACKNOWLEDGED')}
-                    className="px-4 h-10 rounded-lg bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 min-h-[44px] sm:min-h-0 sm:h-10 rounded-lg bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
                     Acknowledge
@@ -116,7 +119,7 @@ export function DriverPickupRequests() {
                     type="button"
                     disabled={busyId === req.id}
                     onClick={() => handleRespond(req.id, 'DECLINED')}
-                    className="px-4 h-10 rounded-lg border border-red-200 text-[#DC2626] hover:bg-red-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 min-h-[44px] sm:min-h-0 sm:h-10 rounded-lg border border-red-200 text-[#DC2626] hover:bg-red-50 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                     Decline

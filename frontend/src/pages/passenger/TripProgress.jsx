@@ -204,9 +204,9 @@ export function TripProgress() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className="max-w-3xl space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0">
           <Link
             to={`/passenger/live-tracking${tracking.trackingId ? `?trackingId=${tracking.trackingId}` : `?tripId=${tracking.tripId}`}`}
             state={{ tracking }}
@@ -215,15 +215,17 @@ export function TripProgress() {
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to Live Map
           </Link>
-          <h1 className="text-2xl font-semibold text-[#0F172A]">Route Progress Timeline</h1>
-          <p className="text-sm text-[#64748B]">
+          <h1 className="text-xl sm:text-2xl font-semibold text-[#0F172A]">Route Progress Timeline</h1>
+          <p className="text-sm text-[#64748B] break-words">
             {tracking.busName} ({tracking.registrationNumber}) • {tracking.startName} → {tracking.destinationName}
           </p>
         </div>
-        <StatusBadge status={tracking.gpsTrackingStatus} />
+        <div className="self-start sm:self-center">
+          <StatusBadge status={tracking.gpsTrackingStatus} />
+        </div>
       </div>
 
-      <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-5">
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-5">
         <div className="flex items-center justify-between text-xs text-[#64748B] pb-3 border-b border-[#E2E8F0]">
           <span>Current Bus Progress: {formatDistance(busProg)}</span>
           <span>Status: {tracking.tripStatus}</span>

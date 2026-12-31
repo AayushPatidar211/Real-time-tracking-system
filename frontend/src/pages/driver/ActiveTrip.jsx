@@ -310,26 +310,26 @@ export function ActiveTrip() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-[#0F172A]">
-              {activeTrip.busName} ({activeTrip.registrationNumber})
-            </h1>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold text-[#0F172A] break-words">
+            {activeTrip.busName} ({activeTrip.registrationNumber})
+          </h1>
+          <div className="flex flex-wrap items-center gap-1.5 mt-2">
             <StatusBadge status={activeTrip.status} />
             <StatusBadge status={activeTrip.trackingStatus} />
             <StatusBadge status={activeTrip.routeDeviationStatus} />
           </div>
-          <p className="text-sm text-[#64748B] mt-1">
+          <p className="text-sm text-[#64748B] mt-2 break-words">
             {activeTrip.startName} → {activeTrip.destinationName} • Started {formatTimestamp(activeTrip.startedAt)}
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => setInterruptOpen(true)}
-            className="px-4 h-11 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+            className="w-full sm:w-auto px-4 min-h-[44px] rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <AlertTriangle className="w-4 h-4" />
             Mark Interrupted
@@ -337,7 +337,7 @@ export function ActiveTrip() {
           <button
             type="button"
             onClick={() => setConfirmStopOpen(true)}
-            className="px-5 h-11 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+            className="w-full sm:w-auto px-5 min-h-[44px] rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <StopCircle className="w-4 h-4" />
             Stop Trip
@@ -361,8 +361,8 @@ export function ActiveTrip() {
       )}
 
       {/* Main Split View */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+        <div className="lg:col-span-8 min-w-0">
           <LiveTrackingMap
             routeCoordinates={activeTrip.coordinates}
             busLocation={
@@ -373,13 +373,13 @@ export function ActiveTrip() {
             busLabel={`${activeTrip.busName} (${activeTrip.registrationNumber})`}
             stops={activeTrip.stops}
             approvedPickupPoints={activeTrip.approvedPickupPoints}
-            className="h-[50dvh] lg:h-[560px] w-full"
+            className="h-[50vh] min-h-[280px] sm:h-[420px] lg:h-[560px] w-full"
           />
         </div>
 
-        <div className="lg:col-span-4 space-y-4">
+        <div className="lg:col-span-4 space-y-4 min-w-0">
           {/* Telemetry Card */}
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-4">
             <h2 className="text-base font-semibold text-[#0F172A]">Live Trip Telemetry</h2>
 
             <div className="grid grid-cols-2 gap-3 text-sm">
@@ -463,10 +463,10 @@ export function ActiveTrip() {
       />
 
       {interruptOpen && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/50 p-3 sm:p-4">
           <form
             onSubmit={handleInterruptTrip}
-            className="bg-white rounded-xl border border-[#E2E8F0] shadow-xl max-w-md w-full p-6 space-y-4"
+            className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-[calc(100%-1.5rem)] max-w-lg max-h-[90dvh] overflow-y-auto p-4 sm:p-6 space-y-4"
           >
             <h3 className="text-lg font-semibold text-[#0F172A]">Mark Trip Interrupted</h3>
             <p className="text-xs text-[#64748B]">
@@ -486,18 +486,18 @@ export function ActiveTrip() {
                 className="w-full p-3 rounded-lg border border-[#CBD5E1] text-sm focus:border-[#F5A623] focus:outline-none"
               />
             </div>
-            <div className="flex justify-end gap-3">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setInterruptOpen(false)}
-                className="px-4 h-10 rounded-lg border border-[#CBD5E1] text-sm font-semibold cursor-pointer"
+                className="w-full sm:w-auto px-4 min-h-[44px] rounded-lg border border-[#CBD5E1] text-sm font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="px-4 h-10 rounded-lg bg-[#DC2626] text-white text-sm font-semibold cursor-pointer"
+                className="w-full sm:w-auto px-4 min-h-[44px] rounded-lg bg-[#DC2626] text-white text-sm font-semibold cursor-pointer"
               >
                 {busy ? 'Submitting...' : 'Confirm Interruption'}
               </button>

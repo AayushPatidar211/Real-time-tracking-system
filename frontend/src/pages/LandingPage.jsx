@@ -134,15 +134,17 @@ export function LandingPage() {
   const passengerDestination = '/passenger/dashboard';
 
   return (
-    <div className="min-h-screen bg-white text-[#111827] flex flex-col">
+    <div className="min-h-screen bg-white text-[#111827] flex flex-col overflow-x-hidden">
       {/* Sticky Top Navbar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#ECEEF2] animate-hero-fade-down">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-2.5 group">
-            <span className="transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
+            <span className="transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3 shrink-0">
               <BrandMark />
             </span>
-            <span className="text-base sm:text-lg font-extrabold tracking-tight text-[#111827]">YATRIO</span>
+            <span className="text-base sm:text-lg font-extrabold tracking-tight text-[#111827] whitespace-nowrap">
+              YATRIO
+            </span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">

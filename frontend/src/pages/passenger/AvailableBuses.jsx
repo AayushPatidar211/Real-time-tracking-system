@@ -125,20 +125,20 @@ export function AvailableBuses() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-[#0F172A]">Available Buses</h1>
-          <p className="text-sm text-[#64748B]">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold text-[#0F172A]">Available Buses</h1>
+          <p className="text-sm text-[#64748B] break-words mt-0.5">
             From <strong>{searchParams.pickup.name}</strong> to <strong>{searchParams.destination.name}</strong>
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={performSearch}
             disabled={loading}
-            className="px-4 h-10 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="flex-1 sm:flex-none px-4 min-h-[44px] sm:min-h-0 sm:h-10 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -146,7 +146,7 @@ export function AvailableBuses() {
           <Link
             to="/passenger/dashboard"
             state={{ pickup: searchParams.pickup, destination: searchParams.destination }}
-            className="px-4 h-10 rounded-lg bg-amber-50 text-[#D97706] text-xs font-semibold inline-flex items-center"
+            className="flex-1 sm:flex-none px-4 min-h-[44px] sm:min-h-0 sm:h-10 rounded-lg bg-amber-50 text-[#D97706] text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap"
           >
             Change Locations
           </Link>
@@ -154,12 +154,12 @@ export function AvailableBuses() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-[#DC2626] flex items-center justify-between gap-3">
-          <span>{error}</span>
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-[#DC2626] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span className="min-w-0 break-words">{error}</span>
           <button
             type="button"
             onClick={performSearch}
-            className="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-xs font-semibold cursor-pointer"
+            className="w-full sm:w-auto px-3.5 py-2 rounded-lg bg-white border border-red-200 text-xs font-semibold cursor-pointer shrink-0"
           >
             Retry
           </button>
@@ -172,7 +172,7 @@ export function AvailableBuses() {
           <SkeletonCard lines={4} />
         </div>
       ) : !error && buses.length === 0 ? (
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-10 text-center space-y-3">
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-10 text-center space-y-3">
           <RouteIcon className="w-10 h-10 text-[#94A3B8] mx-auto" />
           <h2 className="text-lg font-semibold text-[#0F172A]">No Approaching Buses Found</h2>
           <p className="text-sm text-[#64748B] max-w-md mx-auto">
@@ -182,7 +182,7 @@ export function AvailableBuses() {
           <Link
             to="/passenger/dashboard"
             state={{ pickup: searchParams.pickup, destination: searchParams.destination }}
-            className="inline-flex items-center justify-center px-5 h-11 rounded-lg bg-[#F5A623] text-white text-sm font-semibold"
+            className="inline-flex items-center justify-center w-full sm:w-auto px-5 min-h-[44px] rounded-lg bg-[#F5A623] text-white text-sm font-semibold"
           >
             Modify Search
           </Link>
@@ -195,70 +195,88 @@ export function AvailableBuses() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {buses.map((bus) => (
-              <div key={bus.tripId} className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
+              <div key={bus.tripId} className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 min-w-0">
+                {/* 1. Header Row */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#D97706] flex items-center justify-center shrink-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-[#D97706] flex items-center justify-center shrink-0">
                       <BusFront className="w-5 h-5" />
                     </div>
-                    <div>
-                      <h3 className="text-base font-semibold text-[#0F172A]">{bus.busName}</h3>
-                      <p className="text-xs font-mono text-[#64748B]">{bus.registrationNumber}</p>
-                      <p className="text-xs text-[#64748B] mt-0.5">
-                        {bus.startName} → {bus.destinationName}
-                      </p>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-semibold text-[#0F172A] break-words">{bus.busName}</h3>
+                      <p className="text-xs font-mono text-[#64748B] mt-0.5">{bus.registrationNumber}</p>
                     </div>
                   </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <StatusBadge status={bus.trackingStatus} />
-                    <StatusBadge status={bus.pickupEligibilityStatus} />
-                  </div>
+                  <StatusBadge status={bus.trackingStatus} />
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#F8F9FB] rounded-lg p-3.5 text-xs">
-                  <div>
+                {/* 2. Secondary Badges Row */}
+                <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                  <StatusBadge status={bus.pickupEligibilityStatus} />
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                    {formatPickupPolicy(bus.pickupPolicy)}
+                  </span>
+                </div>
+
+                {/* 3. Full-Width Route Block */}
+                <div className="w-full mt-3 pt-3 border-t border-[#F1F5F9] space-y-1 text-xs sm:text-sm text-[#475569] min-w-0">
+                  <p className="flex items-start gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0" aria-hidden="true" />
+                    <span className="break-words min-w-0">{bus.startName}</span>
+                  </p>
+                  <p className="flex items-start gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-[#F5A623] mt-1.5 shrink-0" aria-hidden="true" />
+                    <span className="break-words min-w-0">{bus.destinationName}</span>
+                  </p>
+                </div>
+
+                {/* 4. Metrics Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#F8F9FB] rounded-xl p-3.5 text-xs mt-3.5">
+                  <div className="min-w-0">
                     <p className="text-[#64748B] flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" /> Approx. ETA
+                      <Clock className="w-3.5 h-3.5 shrink-0" /> Approx. ETA
                     </p>
-                    <p className="font-semibold text-[#0F172A] mt-0.5">
+                    <p className="font-semibold text-[#0F172A] mt-0.5 break-words">
                       {bus.eta?.displayText || 'ETA unavailable'}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[#64748B]">Road Distance</p>
                     <p className="font-semibold text-[#0F172A] mt-0.5">
                       {formatDistance(bus.eta?.remainingRoadDistanceMeters)}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0 col-span-2 sm:col-span-1">
                     <p className="text-[#64748B]">Last Update</p>
                     <p className="font-semibold text-[#0F172A] mt-0.5">{formatRelativeTime(bus.lastUpdatedAt)}</p>
                   </div>
                 </div>
 
-                <div className="text-xs space-y-1.5">
-                  <p className="text-[#0F172A]">
+                {/* 5. Callout & Action */}
+                <div className="text-xs space-y-2 mt-3.5">
+                  <p className="text-[#0F172A] break-words">
                     <strong>Eligible Pickup:</strong> {bus.eligiblePickupName}{' '}
                     {bus.walkingDistanceMeters > 20 && `(~${Math.round(bus.walkingDistanceMeters)} m walk)`}
                   </p>
-                  <p className="text-[#64748B]">Policy: {formatPickupPolicy(bus.pickupPolicy)}</p>
                   {bus.pickupGuidance && (
-                    <p className="text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 flex items-start gap-1.5">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <span>{bus.pickupGuidance}</span>
+                    <p className="text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 sm:p-4 flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span className="min-w-0 break-words">{bus.pickupGuidance}</span>
                     </p>
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  disabled={startingTripId === bus.tripId}
-                  onClick={() => handleTrackLive(bus)}
-                  className="w-full h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-                >
-                  <Navigation className="w-4 h-4" />
-                  {startingTripId === bus.tripId ? 'Opening Live Map...' : 'Track Live'}
-                </button>
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    disabled={startingTripId === bus.tripId}
+                    onClick={() => handleTrackLive(bus)}
+                    className="w-full sm:w-auto sm:min-w-[160px] min-h-[44px] px-5 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Navigation className="w-4 h-4" />
+                    {startingTripId === bus.tripId ? 'Opening Live Map...' : 'Track Live'}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

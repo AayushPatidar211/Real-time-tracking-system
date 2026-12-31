@@ -124,26 +124,26 @@ export function ProfilePage() {
         <p className="text-sm text-[#64748B]">Manage your account details and security settings.</p>
       </div>
 
-      <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4">
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-3.5 min-w-0">
             {user?.avatarUrl ? (
               <img
                 src={user.avatarUrl}
                 alt={user.fullName || 'Profile avatar'}
                 referrerPolicy="no-referrer"
-                className="w-12 h-12 rounded-full object-cover border border-[#E2E8F0]"
+                className="w-12 h-12 rounded-full object-cover border border-[#E2E8F0] shrink-0"
               />
             ) : (
-              <div className="w-12 h-12 rounded-full bg-amber-50 text-[#D97706] font-semibold flex items-center justify-center text-base">
+              <div className="w-12 h-12 rounded-full bg-amber-50 text-[#D97706] font-semibold flex items-center justify-center text-base shrink-0">
                 {getInitials(user?.fullName)}
               </div>
             )}
-            <div>
-              <p className="text-base font-semibold text-[#0F172A]">{user?.fullName}</p>
+            <div className="min-w-0">
+              <p className="text-base font-semibold text-[#0F172A] break-words">{user?.fullName}</p>
               {user?.email && (
-                <p className="text-xs text-[#64748B] flex items-center gap-1 mt-0.5">
-                  <Mail className="w-3.5 h-3.5" />
+                <p className="text-xs text-[#64748B] flex items-center gap-1 mt-0.5 break-all">
+                  <Mail className="w-3.5 h-3.5 shrink-0" />
                   <span>{user.email}</span>
                 </p>
               )}
@@ -156,7 +156,7 @@ export function ProfilePage() {
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={user?.role} />
             {isGoogleConnected && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-[#D97706] border border-amber-200">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-[#D97706] border border-amber-200 whitespace-nowrap">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Connected with Google
               </span>
@@ -202,14 +202,14 @@ export function ProfilePage() {
           <button
             type="submit"
             disabled={profileForm.formState.isSubmitting}
-            className="px-5 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+            className="w-full sm:w-auto px-5 min-h-[44px] rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
           >
             {profileForm.formState.isSubmitting ? 'Saving...' : 'Save Profile'}
           </button>
         </form>
       </div>
 
-      <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4">
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-4">
         <h2 className="text-lg font-semibold text-[#0F172A]">Security</h2>
         {hasPassword ? (
           <form onSubmit={passwordForm.handleSubmit(onChangePassword)} className="space-y-4">
@@ -263,11 +263,11 @@ export function ProfilePage() {
             {pwdMsg && <p className="text-sm text-[#16A34A] font-medium">{pwdMsg}</p>}
             {pwdErr && <p className="text-sm text-[#DC2626]">{pwdErr}</p>}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 pt-1">
               <button
                 type="submit"
                 disabled={passwordForm.formState.isSubmitting}
-                className="px-5 h-11 rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                className="w-full sm:w-auto px-5 min-h-[44px] rounded-lg bg-[#F5A623] hover:bg-[#E09416] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
               >
                 {passwordForm.formState.isSubmitting ? 'Updating...' : 'Update Password'}
               </button>
@@ -277,7 +277,7 @@ export function ProfilePage() {
                   await logout();
                   navigate('/');
                 }}
-                className="px-4 h-11 rounded-lg border border-[#CBD5E1] text-sm font-semibold text-[#0F172A] hover:bg-slate-50 cursor-pointer"
+                className="w-full sm:w-auto px-4 min-h-[44px] rounded-lg border border-[#CBD5E1] text-sm font-semibold text-[#0F172A] hover:bg-slate-50 cursor-pointer"
               >
                 Logout
               </button>

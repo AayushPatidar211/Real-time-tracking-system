@@ -126,7 +126,7 @@ export function LocationAutocompleteInput({
   };
 
   return (
-    <div ref={wrapperRef} className="relative">
+    <div ref={wrapperRef} className="relative min-w-0">
       {label && (
         <label htmlFor={id} className="block text-sm font-medium text-[#0F172A] mb-1.5">
           {label} {required && <span className="text-[#DC2626]">*</span>}
@@ -142,7 +142,9 @@ export function LocationAutocompleteInput({
           onFocus={() => suggestions.length > 0 && setOpen(true)}
           placeholder={placeholder}
           autoComplete="off"
-          className="w-full h-11 pl-9 pr-9 rounded-lg border border-[#CBD5E1] bg-white text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#F5A623] focus:outline-none"
+          className={`w-full min-h-[44px] h-11 pl-9 ${
+            loading || query ? 'pr-9' : 'pr-3'
+          } rounded-lg border border-[#CBD5E1] bg-white text-[13px] sm:text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#F5A623] focus:outline-none`}
         />
         {loading && (
           <Loader2 className="w-4 h-4 text-[#D97706] animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
@@ -171,7 +173,7 @@ export function LocationAutocompleteInput({
       {open && suggestions.length > 0 && (
         <ul
           role="listbox"
-          className="absolute z-50 w-full mt-1 bg-white border border-[#E2E8F0] rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y divide-[#F1F5F9]"
+          className="absolute left-0 right-0 z-[600] w-full max-w-full mt-1 bg-white border border-[#E2E8F0] rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y divide-[#F1F5F9]"
         >
           {suggestions.map((place, idx) => (
             <li key={`${place.placeId || idx}-${place.lat}-${place.lon}`}>
@@ -181,7 +183,7 @@ export function LocationAutocompleteInput({
                 className="w-full text-left px-3.5 py-2.5 hover:bg-amber-50 transition-colors flex items-start gap-2.5 cursor-pointer"
               >
                 <MapPin className="w-4 h-4 text-[#D97706] mt-0.5 shrink-0" />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[#0F172A] truncate">{place.name}</p>
                   {place.formattedAddress && (
                     <p className="text-xs text-[#64748B] truncate">{place.formattedAddress}</p>

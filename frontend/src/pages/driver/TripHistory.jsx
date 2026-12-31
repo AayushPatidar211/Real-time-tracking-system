@@ -99,14 +99,14 @@ export function TripHistory() {
           {/* Mobile Cards */}
           <div className="md:hidden space-y-3">
             {trips.map((t) => (
-              <div key={t.id} className="bg-white border border-[#E2E8F0] rounded-xl p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-sm text-[#0F172A]">
+              <div key={t.id} className="bg-white border border-[#E2E8F0] rounded-2xl p-4 space-y-2 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold text-sm text-[#0F172A] break-words min-w-0">
                     {t.busName} ({t.registrationNumber})
                   </p>
                   <StatusBadge status={t.status} />
                 </div>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#64748B] break-words">
                   {t.startName} → {t.destinationName}
                 </p>
                 <p className="text-xs text-[#64748B]">

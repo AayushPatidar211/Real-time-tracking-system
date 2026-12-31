@@ -63,8 +63,8 @@ export function RoutePreview() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 bg-white border border-[#E2E8F0] rounded-xl p-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+        <div className="lg:col-span-8 bg-white border border-[#E2E8F0] rounded-2xl p-3 sm:p-5 min-w-0">
           <RouteMap
             coordinates={selectedOption.coordinates}
             alternativeRoutes={options}
@@ -73,14 +73,14 @@ export function RoutePreview() {
             destination={draft.destination}
             stops={preview.previewStops || draft.stops}
             approvedPickupPoints={draft.approvedPickupPoints}
-            className="h-[320px] sm:h-[460px] w-full"
+            className="h-[50vh] min-h-[280px] sm:h-[420px] lg:h-[460px] w-full"
           />
         </div>
 
-        <div className="lg:col-span-4 bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-5">
+        <div className="lg:col-span-4 bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-5 min-w-0">
           <div>
             <p className="text-xs text-[#64748B]">Route</p>
-            <h2 className="text-base font-semibold text-[#0F172A]">
+            <h2 className="text-base font-semibold text-[#0F172A] break-words">
               {draft.startName} → {draft.destinationName}
             </h2>
           </div>

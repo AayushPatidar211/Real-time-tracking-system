@@ -96,9 +96,9 @@ export function PassengerDashboard() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-[#0F172A]">Welcome, {user?.fullName || 'Guest'}</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold text-[#0F172A]">Welcome, {user?.fullName || 'Guest'}</h1>
         <p className="text-sm text-[#64748B]">
           Find approaching buses from your stop, intermediate town, or eligible roadside pickup point.
         </p>
@@ -107,10 +107,10 @@ export function PassengerDashboard() {
       <LocationPermissionCard />
 
       {/* Find Your Bus Card */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         <form
           onSubmit={handleSearch}
-          className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-5"
+          className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-5 min-w-0"
         >
           <div className="flex items-center gap-2.5">
             <Search className="w-5 h-5 text-[#D97706]" />
@@ -180,17 +180,17 @@ export function PassengerDashboard() {
         </form>
 
         {/* Right side Map Picker / Guide */}
-        <div className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-3">
+        <div className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-3 min-w-0">
           {pickerMode ? (
             <>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-[#0F172A]">
                   Pick {pickerMode === 'pickup' ? 'Pickup Location' : 'Destination'} on Map
                 </h3>
                 <button
                   type="button"
                   onClick={() => setPickerMode(null)}
-                  className="text-xs font-semibold text-[#D97706] cursor-pointer"
+                  className="text-xs font-semibold text-[#D97706] cursor-pointer shrink-0"
                 >
                   Done
                 </button>
@@ -201,7 +201,7 @@ export function PassengerDashboard() {
                   if (pickerMode === 'pickup') setPickup(picked);
                   if (pickerMode === 'destination') setDestination(picked);
                 }}
-                className="h-[320px] w-full"
+                className="h-[50vh] min-h-[280px] sm:h-[340px] w-full"
               />
             </>
           ) : (
@@ -228,8 +228,8 @@ export function PassengerDashboard() {
       </div>
 
       {/* Recent Tracking History */}
-      <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-[#0F172A]">Recent Tracking History</h2>
           {isAuthenticated ? (
             <Link to="/passenger/history" className="text-sm font-semibold text-[#D97706] hover:underline">
@@ -265,16 +265,16 @@ export function PassengerDashboard() {
         ) : (
           <div className="divide-y divide-[#E2E8F0]">
             {recentHistory.map((item) => (
-              <div key={item.trackingId} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-[#0F172A]">
+              <div key={item.trackingId} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#0F172A] break-words">
                     {item.busName} ({item.registrationNumber})
                   </p>
-                  <p className="text-xs text-[#64748B]">
+                  <p className="text-xs text-[#64748B] break-words">
                     {item.pickupName} → {item.passengerDestinationName} • {formatTimestamp(item.trackingStartedAt)}
                   </p>
                 </div>
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <StatusBadge status={item.trackingLifecycleStatus} />
                   {item.tripStatus === 'ACTIVE' && (
                     <Link

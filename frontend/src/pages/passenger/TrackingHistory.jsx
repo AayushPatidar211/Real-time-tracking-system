@@ -148,22 +148,22 @@ export function TrackingHistory() {
           {/* Mobile Cards */}
           <div className="md:hidden space-y-3">
             {records.map((r) => (
-              <div key={r.trackingId} className="bg-white border border-[#E2E8F0] rounded-xl p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-sm text-[#0F172A]">
+              <div key={r.trackingId} className="bg-white border border-[#E2E8F0] rounded-2xl p-4 space-y-2.5 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold text-sm text-[#0F172A] break-words min-w-0">
                     {r.busName} ({r.registrationNumber})
                   </p>
                   <StatusBadge status={r.trackingLifecycleStatus} />
                 </div>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#64748B] break-words">
                   {r.pickupName} → {r.passengerDestinationName}
                 </p>
                 <p className="text-xs text-[#64748B]">{formatTimestamp(r.trackingStartedAt)}</p>
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
                   {r.tripStatus === 'ACTIVE' && (
                     <Link
                       to={`/passenger/live-tracking?trackingId=${r.trackingId}`}
-                      className="flex-1 h-9 rounded-lg bg-[#F5A623] text-white text-xs font-semibold inline-flex items-center justify-center"
+                      className="w-full sm:flex-1 min-h-[44px] rounded-lg bg-[#F5A623] text-white text-xs font-semibold inline-flex items-center justify-center"
                     >
                       Resume Tracking
                     </Link>
@@ -171,7 +171,7 @@ export function TrackingHistory() {
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(r)}
-                    className="px-4 h-9 rounded-lg border border-red-200 text-[#DC2626] text-xs font-semibold cursor-pointer"
+                    className="w-full sm:w-auto px-4 min-h-[44px] rounded-lg border border-red-200 text-[#DC2626] text-xs font-semibold cursor-pointer"
                   >
                     Delete
                   </button>
